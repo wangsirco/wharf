@@ -3,7 +3,7 @@
 web/node_modules/
 web/dist/*
 !web/dist/.gitkeep
-wharf-release
+/wharf-release
 
 # private: router backups, real incident data, drafts, local tooling
 /backups/
