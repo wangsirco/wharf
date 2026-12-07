@@ -76,11 +76,24 @@ func pkPut(f pkFlow) string {
 			delete(pkFlows.m, k)
 		}
 	}
+	// anyone may start a sign-in: when too many are open, the oldest gives way
+	for len(pkFlows.m) >= pkFlowMax {
+		var oldest string
+		for k, v := range pkFlows.m {
+			if oldest == "" || v.exp.Before(pkFlows.m[oldest].exp) {
+				oldest = k
+			}
+		}
+		delete(pkFlows.m, oldest)
+	}
 	id := sign.RandomHex(16)
 	f.exp = time.Now().Add(5 * time.Minute)
 	pkFlows.m[id] = f
 	return id
 }
+
+// pkFlowMax: open passkey ceremonies kept at once.
+const pkFlowMax = 500
 
 func pkTake(id string) (pkFlow, bool) {
 	pkFlows.Lock()

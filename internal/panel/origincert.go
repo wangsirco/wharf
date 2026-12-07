@@ -89,7 +89,7 @@ func (a *App) cloudflareVisitor(r *http.Request) string {
 	if len(a.proxiedNames()) == 0 || !a.fromCloudflare(r.RemoteAddr) {
 		return ""
 	}
-	if v := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); net.ParseIP(v) != nil {
+	if v := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); publicVisitor(v) {
 		return v
 	}
 	return ""

@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
@@ -74,10 +75,22 @@ func NewApp(cfg Config, db *sql.DB, web fs.FS) *App {
 	return a
 }
 
+// publicVisitor: an address Cloudflare could really have seen a visitor come from. One
+// at home or on the router itself (however the header came to say so) would be let
+// past the checks only devices at home skip, so it is not believed.
+func publicVisitor(s string) bool {
+	ip, err := netip.ParseAddr(s)
+	if err != nil {
+		return false
+	}
+	ip = ip.Unmap()
+	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !isCGNAT(ip.String())
+}
+
 // clientIP returns the peer address, or the forwarded address when the peer is a trusted proxy.
 func (a *App) clientIP(r *http.Request) string {
 	if fromTunnel(r) { // the tunnel socket: cloudflared says who
-		if v := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); net.ParseIP(v) != nil {
+		if v := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); publicVisitor(v) {
 			return v
 		}
 		return "0.0.0.0"

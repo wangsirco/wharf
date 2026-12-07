@@ -28,6 +28,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/wangsirco/wharf/internal/sign"
 	"github.com/wangsirco/wharf/internal/version"
@@ -1374,7 +1375,8 @@ var berthTickets = struct {
 
 // safeReturn keeps only paths inside this site.
 func safeReturn(p string) string {
-	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.ContainsAny(p, "\\\r\n") || strings.HasPrefix(p, "/api/") {
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.ContainsAny(p, "\\") || strings.HasPrefix(p, "/api/") ||
+		strings.ContainsFunc(p, unicode.IsControl) { // browsers drop tabs and newlines: "/\t/x" would be "//x"
 		return "/"
 	}
 	return p

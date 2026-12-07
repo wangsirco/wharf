@@ -373,7 +373,13 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	ip := a.clientIP(r)
 	keys := []string{"ip:" + ip, "user:" + strings.ToLower(req.Username)}
-	if a.limiter.blocked(keys...) {
+	// the account lock stops guessing from many addresses; it does not apply at home,
+	// or anyone on the internet could keep the owner out (each address still has its own limit)
+	check := keys
+	if isPrivateIP(ip) {
+		check = keys[:1]
+	}
+	if a.limiter.blocked(check...) {
 		a.logLoginFail(r, ip, req.Username, "登录被暂停：密码错误次数过多")
 		jsonErr(w, 429, "失败次数过多，请 15 分钟后再试")
 		return
