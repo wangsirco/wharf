@@ -172,7 +172,10 @@ export default function GlobalBlockPage() {
                 <div><Button size="sm" variant="outline" onClick={() => set('force_dns', [...new Set([...form.force_dns, ...unforced.map((r) => r.mac)])])}>全部转给路由器（{unforced.length} 台）</Button></div>
               )}
               <p className="text-xs text-muted-foreground">
-                转给路由器后：它原来设的 DNS（例如加速或解锁 DNS）就不起作用了；DoT（853 端口）会被挡住；安卓「私人 DNS」设成指定服务器的手机会解析不了域名，需要改回「自动」。使用 DoH（加密 DNS）的应用仍可能绕过。只在全家拦截开启时生效。
+                转给路由器后：它原来设的 DNS（例如加速或解锁 DNS）就不起作用了；DoT（853 端口）会被挡住；安卓「私人 DNS」设成指定服务器的手机会解析不了域名，需要改回「自动」。只在全家拦截开启时生效。
+              </p>
+              <p className="text-xs text-muted-foreground">
+                全家拦截开启时，路由器还会让 Firefox 的「自动加密 DNS」和苹果设备的「iCloud 专用代理」在家里暂停（离开家自动恢复，例外设备不受影响），否则它们会绕过拦截。其他自带加密 DNS 的应用仍可能绕过。
               </p>
             </div>
           </Section>

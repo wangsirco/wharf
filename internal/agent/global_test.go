@@ -32,7 +32,9 @@ func TestBlockConf(t *testing.T) {
 		t.Error("IP-only list wrote a file")
 	}
 	c := blockConf(GlobalBlock{Enabled: true, Domains: []string{"example.com", "example.net"}})
-	for _, want := range []string{"address=/example.com/#\n", "address=/example.net/#\n", "address=/" + probeName + "/127.0.0.1\n"} {
+	for _, want := range []string{"address=/example.com/#\n", "address=/example.net/#\n", "address=/" + probeName + "/127.0.0.1\n",
+		// the built-in ways around the router's DNS are switched off while blocking is on
+		"local=/use-application-dns.net/\n", "local=/mask.icloud.com/\n", "local=/mask-h2.icloud.com/\n"} {
 		if !strings.Contains(c, want) {
 			t.Errorf("missing %q in\n%s", want, c)
 		}

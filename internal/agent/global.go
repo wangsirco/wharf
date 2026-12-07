@@ -113,6 +113,9 @@ func loadGlobal() GlobalBlock {
 	return globalFromSection(all[globalSection])
 }
 
+// bypassCanaries: names whose absence tells browsers and phones to use the network's DNS.
+var bypassCanaries = []string{"use-application-dns.net", "mask.icloud.com", "mask-h2.icloud.com"}
+
 // blockConf is the dnsmasq file for g ("" = no file).
 func blockConf(g GlobalBlock) string {
 	if !g.Enabled || len(g.Domains) == 0 {
@@ -121,6 +124,12 @@ func blockConf(g GlobalBlock) string {
 	var b strings.Builder
 	b.WriteString("# Wharf: whole-home blocking (written by owp-agent, do not edit)\n")
 	fmt.Fprintf(&b, "address=/%s/127.0.0.1\n", probeName)
+	// Firefox's automatic DNS over HTTPS and Apple's iCloud Private Relay skip the
+	// router's DNS, and with it the list; both stay off on networks that say these
+	// names do not exist. Exempt devices ask the other dnsmasq and keep them.
+	for _, d := range bypassCanaries {
+		fmt.Fprintf(&b, "local=/%s/\n", d)
+	}
 	for _, d := range g.Domains {
 		fmt.Fprintf(&b, "address=/%s/#\n", d)
 	}
