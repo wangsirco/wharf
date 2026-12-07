@@ -1,15 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Ban, Clock, Plus, Search, ShieldCheck, Trash2, Wifi, X } from 'lucide-react'
+import { Ban, Clock, House, Plus, Search, ShieldCheck, Smartphone, Trash2, Wifi, X } from 'lucide-react'
 import { useApi } from '@/lib/hooks'
 import { runAction } from '@/lib/actions'
-import type { Catalog, DevicePolicy, PolicySchedule } from '@/lib/types'
+import type { Catalog, DevicePolicy, GlobalBlock, PolicySchedule } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Empty, ErrorBox, Field, Section, useConfirm } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useUnsaved } from '@/components/unsaved'
 
 const DAYS = ['日', '一', '二', '三', '四', '五', '六']
 const PORT_PRESETS: [string, string][] = [['22', 'SSH'], ['80', 'LuCI'], ['443', 'LuCI HTTPS'], ['7080', 'Wharf 面板'], ['445', 'SMB 共享'], ['7681', 'ttyd 终端']]
@@ -23,6 +25,71 @@ export function policyLabel(p?: DevicePolicy | null) {
   return '已设管控'
 }
 
+// customTarget turns what was typed ("https://example.com/x", "203.0.113.0/24") into a target.
+export function customTarget(v: string) {
+  v = v.trim()
+  if (!v) return ''
+  return /^[\d./]+$/.test(v) ? `ip:${v}` : `domain:${v.replace(/^https?:\/\//, '').split('/')[0].toLowerCase()}`
+}
+
+// TargetPicker: the chips of a list plus adding by service (rule library) or by name / IP.
+// typed is the text in the name box, kept by the parent so a save can include it.
+export function TargetPicker({ targets, onChange, tone, typed, setTyped }: {
+  targets: string[]; onChange: (t: string[]) => void; tone: 'block' | 'allow'; typed: string; setTyped: (v: string) => void
+}) {
+  const { data: catalog } = useApi<Catalog>('/rules/catalog')
+  const [q, setQ] = useState('')
+  const services = useMemo(() => {
+    const s = q.trim().toLowerCase()
+    if (!s || !catalog?.services) return []
+    return catalog.services.filter((x) => x.n.toLowerCase().includes(s) || x.c.includes(s) || (x.s ?? '').includes(s) || x.o.toLowerCase().includes(s)).slice(0, 30)
+  }, [q, catalog])
+  const add = (t: string) => { if (t && !targets.includes(t)) onChange([...targets, t]) }
+  const addTyped = () => { add(customTarget(typed)); setTyped('') }
+  return (
+    <>
+      <div className="flex flex-wrap gap-1.5">
+        {targets.map((t) => {
+          const l = targetLabel(t)
+          return (
+            <span key={t} className={cn('inline-flex items-center gap-1 rounded-full py-0.5 pl-2.5 pr-1 text-xs', tone === 'block' ? 'bg-destructive/10 text-destructive' : 'bg-success/12 text-success')}>
+              <span className="opacity-70">{l.tag}</span>{l.text}
+              <button type="button" className="rounded-full p-0.5 hover:bg-black/10" aria-label={`移除 ${l.text}`} onClick={() => onChange(targets.filter((x) => x !== t))}><X className="size-3" /></button>
+            </span>
+          )
+        })}
+        {!targets.length && <span className="text-sm text-muted-foreground">还没有目标</span>}
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field label="按服务添加" hint="来自内容识别规则库，例如 YouTube、抖音、Steam、Sony、PlayStation">
+          <div className="rounded-lg border">
+            <div className="relative border-b">
+              <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input className="h-8 border-0 pl-8 shadow-none focus-visible:ring-0" placeholder="搜索服务 / 大类 / 公司" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <div className="max-h-56 overflow-y-auto py-1 text-sm">
+              {services.map((s) => (
+                <button key={s.n} type="button" onClick={() => add(`service:${s.n}`)} disabled={targets.includes(`service:${s.n}`)}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-muted disabled:opacity-40">
+                  <span className="flex-1">{s.n}</span><span className="text-xs text-muted-foreground">{s.c}{s.s && s.s !== s.c ? ` · ${s.s}` : ''}</span><Plus className="size-3.5" />
+                </button>
+              ))}
+              {!q && <div className="px-3 py-2 text-xs text-muted-foreground">输入关键词搜索</div>}
+              {q && !services.length && <div className="px-3 py-2 text-xs text-muted-foreground">没有匹配的服务</div>}
+            </div>
+          </div>
+        </Field>
+        <Field label="添加域名或 IP" hint={typed.trim() ? '还没点「添加」：保存时会一并加入' : '域名会包含其所有子域名，例如 example.com 也匹配 www.example.com'}>
+          <div className="flex gap-2">
+            <Input placeholder="example.com 或 203.0.113.0/24" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTyped() } }} />
+            <Button variant="outline" onClick={addTyped}><Plus /> 添加</Button>
+          </div>
+        </Field>
+      </div>
+    </>
+  )
+}
+
 function targetLabel(t: string) {
   const [k, v] = t.split(/:(.*)/s)
   return { k, v, text: k === 'service' ? v : v, tag: k === 'service' ? '服务' : k === 'domain' ? '域名' : 'IP' }
@@ -30,10 +97,11 @@ function targetLabel(t: string) {
 
 export function PolicyEditor({ mac, name }: { mac: string; name: string }) {
   const { data, error, reload } = useApi<DevicePolicy>(`/devices/${encodeURIComponent(mac)}/policy`, 20000)
-  const { data: catalog } = useApi<Catalog>('/rules/catalog')
+  const { data: global } = useApi<GlobalBlock>('/global-block', 30000)
+  const navigate = useNavigate()
+  const listRef = useRef<HTMLDivElement>(null)
   const [form, setForm] = useState<DevicePolicy | null>(null)
   const [loadedRev, setLoadedRev] = useState<string>('')
-  const [q, setQ] = useState('')
   const [custom, setCustom] = useState('')
   const [port, setPort] = useState('')
   const [busy, setBusy] = useState(false)
@@ -45,26 +113,29 @@ export function PolicyEditor({ mac, name }: { mac: string; name: string }) {
     setLoadedRev(rev)
     setForm({ ...data, name: data.name || name })
   }
-  const dirty = !!form && JSON.stringify({ ...form, status: null }) !== loadedRev
+  const pendingTyped = form && form.mode !== 'none' ? customTarget(custom) : ''
+  const dirty = !!form && (JSON.stringify({ ...form, status: null }) !== loadedRev || !!pendingTyped)
   const set = <K extends keyof DevicePolicy>(k: K, v: DevicePolicy[K]) => setForm((f) => (f ? { ...f, [k]: v } : f))
 
-  const services = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    if (!s || !catalog?.services) return []
-    return catalog.services.filter((x) => x.n.toLowerCase().includes(s) || x.c.includes(s) || (x.s ?? '').includes(s) || x.o.toLowerCase().includes(s)).slice(0, 30)
-  }, [q, catalog])
+  // save resolves true once applied (or handed to approval): leaving the page may go on
+  const save = async (next = form): Promise<boolean> => {
+    if (!next) return true
+    if (pendingTyped && next === form && !next.targets.includes(pendingTyped)) next = { ...next, targets: [...next.targets, pendingTyped] }
+    setBusy(true)
+    try {
+      if (await runAction('device.policy.save', next)) { setLoadedRev(''); setForm(null) }
+      setCustom('')
+      reload()
+      return true
+    } catch (e) { toast.error((e as Error).message); return false } finally { setBusy(false) }
+  }
+  const resetForm = () => { setCustom(''); if (data) setForm({ ...data, name: data.name || name }) }
+  const { bar } = useUnsaved({ dirty: dirty && !!data?.editable, save: () => save(), reset: resetForm,
+    note: pendingTyped ? `「${pendingTyped.split(':')[1]}」还没点「添加」，保存时一并加入` : `只对 ${name || mac} 生效` })
 
   if (error) return <ErrorBox>{error}</ErrorBox>
   if (!form || !data) return <Empty>加载中…</Empty>
   const editable = data.editable
-
-  const save = async (next = form) => {
-    setBusy(true)
-    try {
-      if (await runAction('device.policy.save', next)) { setLoadedRev(''); setForm(null) }
-      reload()
-    } catch (e) { toast.error((e as Error).message) } finally { setBusy(false) }
-  }
   const quickBlock = async (on: boolean) => {
     if (on && !(await confirm(`立即断开 ${name || mac} 的网络？`, form.captive ? '设备仍会显示「已连接互联网」，但打不开任何内容。' : '设备将无法访问互联网。', { danger: true, ok: '断网' }))) return
     save({ ...form, block: on })
@@ -74,18 +145,44 @@ export function PolicyEditor({ mac, name }: { mac: string; name: string }) {
     setBusy(true)
     try { await runAction('device.policy.delete', { mac }); setLoadedRev(''); setForm(null); reload() } catch (e) { toast.error((e as Error).message) } finally { setBusy(false) }
   }
-  const addTarget = (t: string) => { if (!form.targets.includes(t)) set('targets', [...form.targets, t]) }
-  const addCustom = () => {
-    const v = custom.trim()
-    if (!v) return
-    addTarget(/^[\d./]+$/.test(v) ? `ip:${v}` : `domain:${v.replace(/^https?:\/\//, '').split('/')[0]}`)
-    setCustom('')
-  }
   const updSched = (i: number, s: Partial<PolicySchedule>) => set('schedules', form.schedules.map((x, j) => (j === i ? { ...x, ...s } : x)))
 
   const st = data.status
+  const g = global?.status?.active ? global : null
+  const exempt = !!g?.exempt.includes(mac.toLowerCase())
+  const gDomains = g?.expanded?.domains ?? []
+  // whitelisted names the whole-home list still refuses for this device
+  const clash = g && !exempt && form.mode === 'whitelist'
+    ? form.targets.filter((t) => g.targets.includes(t) || (t.startsWith('domain:') && gDomains.some((d) => { const n = t.slice(7); return n === d || n.endsWith('.' + d) })))
+    : []
+  const who = name || mac
   return (
     <div className="grid gap-4">
+      {editable && (
+        <div className="rounded-xl border bg-card p-4">
+          <div className="text-sm font-medium">想让谁访问不了某个网站？</div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={() => { if (form.mode === 'none') set('mode', 'blacklist'); listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
+              className="flex items-start gap-3 rounded-lg border p-3 text-left hover:bg-muted">
+              <Smartphone className="mt-0.5 size-5 shrink-0 text-primary" />
+              <span><span className="block text-sm font-medium">只这台设备</span><span className="block text-xs text-muted-foreground">在下面「这台设备的访问名单」里设置；只有 {who} 打不开，家里其他设备不受影响。</span></span>
+            </button>
+            <button type="button" onClick={() => navigate(`/controls/global?device=${encodeURIComponent(mac)}`)}
+              className="flex items-start gap-3 rounded-lg border p-3 text-left hover:bg-muted">
+              <House className="mt-0.5 size-5 shrink-0 text-primary" />
+              <span><span className="block text-sm font-medium">全家所有设备</span><span className="block text-xs text-muted-foreground">去「全家拦截」设置；家里所有设备都打不开，可以把个别设备设为例外。</span></span>
+            </button>
+          </div>
+          {g && (
+            <div className={cn('mt-3 rounded-lg px-3 py-2 text-xs', exempt ? 'bg-success/10 text-success' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400')}>
+              {exempt
+                ? <>这台设备是全家拦截的例外，不受全家名单影响（它自己的名单照常生效）。</>
+                : <>全家拦截正在生效（{g.targets.length} 项），这台设备也会被拦。需要放行的话，到全家拦截里把它设为例外。</>}
+              {clash.length > 0 && <div className="mt-1">白名单里的 {clash.map((t) => targetLabel(t).text).join('、')} 也在全家拦截里，这台设备仍然打不开。</div>}
+            </div>
+          )}
+        </div>
+      )}
       <div className={cn('flex flex-wrap items-center gap-4 rounded-xl border p-4', st?.blocked ? 'border-destructive/40 bg-destructive/5' : 'bg-card')}>
         <div className={cn('grid size-10 place-items-center rounded-full', st?.blocked ? 'bg-destructive/15 text-destructive' : 'bg-success/15 text-success')}>
           {st?.blocked ? <Ban className="size-5" /> : <Wifi className="size-5" />}
@@ -149,52 +246,13 @@ export function PolicyEditor({ mac, name }: { mac: string; name: string }) {
           </div>
         </Section>
 
-        <Section title="访问名单" desc="黑名单：禁止访问这些目标；白名单：只能访问这些目标" className="xl:col-span-2">
-          <div className="grid gap-4 p-4">
+        <Section title="这台设备的访问名单" desc={`只对 ${who} 生效，家里其他设备不受影响。黑名单：禁止访问这些目标；白名单：只能访问这些目标`} className="scroll-mt-4 xl:col-span-2">
+          <div ref={listRef} className="grid scroll-mt-20 gap-4 p-4">
             <Tabs value={form.mode} onValueChange={(v) => set('mode', v as DevicePolicy['mode'])}>
               <TabsList><TabsTrigger value="none">不限制</TabsTrigger><TabsTrigger value="blacklist">黑名单</TabsTrigger><TabsTrigger value="whitelist">白名单</TabsTrigger></TabsList>
             </Tabs>
             {form.mode !== 'none' && (
-              <>
-                <div className="flex flex-wrap gap-1.5">
-                  {form.targets.map((t) => {
-                    const l = targetLabel(t)
-                    return (
-                      <span key={t} className={cn('inline-flex items-center gap-1 rounded-full py-0.5 pl-2.5 pr-1 text-xs', form.mode === 'blacklist' ? 'bg-destructive/10 text-destructive' : 'bg-success/12 text-success')}>
-                        <span className="opacity-70">{l.tag}</span>{l.text}
-                        <button type="button" className="rounded-full p-0.5 hover:bg-black/10" onClick={() => set('targets', form.targets.filter((x) => x !== t))}><X className="size-3" /></button>
-                      </span>
-                    )
-                  })}
-                  {!form.targets.length && <span className="text-sm text-muted-foreground">还没有目标</span>}
-                </div>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <Field label="按服务添加" hint="来自内容识别规则库，例如 YouTube、抖音、Steam、ChatGPT">
-                    <div className="rounded-lg border">
-                      <div className="relative border-b">
-                        <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                        <Input className="h-8 border-0 pl-8 shadow-none focus-visible:ring-0" placeholder="搜索服务 / 大类 / 公司" value={q} onChange={(e) => setQ(e.target.value)} />
-                      </div>
-                      <div className="max-h-56 overflow-y-auto py-1 text-sm">
-                        {services.map((s) => (
-                          <button key={s.n} type="button" onClick={() => addTarget(`service:${s.n}`)} disabled={form.targets.includes(`service:${s.n}`)}
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-muted disabled:opacity-40">
-                            <span className="flex-1">{s.n}</span><span className="text-xs text-muted-foreground">{s.c}{s.s && s.s !== s.c ? ` · ${s.s}` : ''}</span><Plus className="size-3.5" />
-                          </button>
-                        ))}
-                        {!q && <div className="px-3 py-2 text-xs text-muted-foreground">输入关键词搜索</div>}
-                        {q && !services.length && <div className="px-3 py-2 text-xs text-muted-foreground">没有匹配的服务</div>}
-                      </div>
-                    </div>
-                  </Field>
-                  <Field label="添加域名或 IP" hint="域名会包含其所有子域名，例如 example.com 也匹配 www.example.com">
-                    <div className="flex gap-2">
-                      <Input placeholder="example.com 或 203.0.113.0/24" value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom() } }} />
-                      <Button variant="outline" onClick={addCustom}><Plus /> 添加</Button>
-                    </div>
-                  </Field>
-                </div>
-              </>
+              <TargetPicker targets={form.targets} onChange={(t) => set('targets', t)} tone={form.mode === 'blacklist' ? 'block' : 'allow'} typed={custom} setTyped={setCustom} />
             )}
           </div>
         </Section>
@@ -218,13 +276,12 @@ export function PolicyEditor({ mac, name }: { mac: string; name: string }) {
         </Section>
       </fieldset>
 
-      {editable && (
-        <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t bg-background/90 py-3 backdrop-blur">
-          {data.exists && <Button variant="outline" className="mr-auto text-destructive" disabled={busy} onClick={remove}>解除全部管控</Button>}
-          {dirty && <span className="text-xs text-muted-foreground">有未保存的修改</span>}
-          <Button disabled={busy || !dirty} onClick={() => save()}>{busy ? '应用中…' : '保存并生效'}</Button>
+      {editable && data.exists && (
+        <div className="flex">
+          <Button variant="outline" className="text-destructive" disabled={busy} onClick={remove}>解除全部管控</Button>
         </div>
       )}
+      {bar}
       {dialog}
     </div>
   )

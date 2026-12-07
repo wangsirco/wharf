@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Field } from '@/components/common'
 import { runAction } from '@/lib/actions'
 import { PolicyEditor } from '@/components/policy'
+import { useGuard } from '@/components/unsaved'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -47,6 +48,7 @@ export default function DevicePage() {
   const [tab, setTab] = useState(params.get('tab') ?? (can('traffic.view') ? 'profile' : 'live'))
   const [edit, setEdit] = useState<Device | null>(null)
   const [info, setInfo] = useState(false)
+  const guard = useGuard() // leaving 访问控制 with unsaved changes asks first
   const berth = useBerth()
   const berthHost = !!d?.ip && berth.paired && berth.state === 'active' && !!berth.hosts?.includes(d.ip)
 
@@ -80,7 +82,7 @@ export default function DevicePage() {
           }}>{d.blocked ? <><ShieldCheck /> 恢复上网</> : <><Ban /> 断网</>}</Button>
         )}
       </div>
-      <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="mb-4">
+      <Tabs value={tab} onValueChange={(v) => guard(() => setTab(String(v)))} className="mb-4">
         <TabsList>
           <TabsTrigger value="live">实时网速</TabsTrigger>
           {can('traffic.view') && <TabsTrigger value="traffic">流量统计</TabsTrigger>}

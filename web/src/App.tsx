@@ -1,4 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from 'react-router-dom'
+import { UnsavedProvider } from '@/components/unsaved'
 import { AuthProvider, useAuth } from '@/lib/auth'
 import { useBrand } from '@/lib/brand'
 import { Welcome } from '@/components/welcome'
@@ -21,6 +22,7 @@ import Access from '@/pages/access'
 import DevicePage from '@/pages/device'
 import Traffic from '@/pages/traffic'
 import Controls from '@/pages/controls'
+import GlobalBlockPage from '@/pages/global-block'
 import DNS from '@/pages/dns'
 import Screen from '@/pages/screen'
 import Network from '@/pages/network'
@@ -77,6 +79,7 @@ function Routed() {
         <Route path="devices/:mac" element={<DevicePage />} />
         <Route path="traffic" element={<Traffic />} />
         <Route path="controls" element={<Controls />} />
+        <Route path="controls/global" element={<GlobalBlockPage />} />
         <Route path="dns" element={<DNS />} />
         <Route path="network" element={<Network />} />
         <Route path="world" element={<World />} />
@@ -109,20 +112,28 @@ function Routed() {
   )
 }
 
-export default function App() {
-  useBrand() // keeps the browser tab title in sync with the custom panel name
+// A data router (not BrowserRouter) so forms can hold a navigation while asking about
+// unsaved changes (components/unsaved.tsx); the routes themselves stay in Routed.
+function Root() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <PrimaryHostGuard />
-        <ModeProvider>
+    <AuthProvider>
+      <PrimaryHostGuard />
+      <ModeProvider>
+        <UnsavedProvider>
           <Routed />
           <Welcome />
           <UndoWatcher />
           <BerthChooser />
-        </ModeProvider>
-        <Toaster position="top-center" richColors />
-      </AuthProvider>
-    </BrowserRouter>
+        </UnsavedProvider>
+      </ModeProvider>
+      <Toaster position="top-center" richColors />
+    </AuthProvider>
   )
+}
+
+const router = createBrowserRouter([{ path: '*', element: <Root /> }])
+
+export default function App() {
+  useBrand() // keeps the browser tab title in sync with the custom panel name
+  return <RouterProvider router={router} />
 }

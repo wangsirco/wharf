@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useUnsaved } from '@/components/unsaved'
 
 type Settings = Record<string, string>
 interface Me { ip: string; country: string; region: string; as_org: string; tz: string; mac: string; local: boolean }
@@ -30,33 +31,35 @@ export default function Access() {
   const { confirm, dialog } = useConfirm()
 
   useEffect(() => { get<Settings>('/settings').then((r) => { setS(r); setD(r); setRev((x) => x + 1) }) }, [])
-  if (!s) return <PageHeader title="面板访问控制" />
-
-  const setArr = (k: string, v: string[]) => setD({ ...d, [k]: JSON.stringify(v) })
-  const dirty = KEYS.filter((k) => d[k] !== s[k])
-  const tzs = arr(d['access.wan.timezones'])
-
-  const save = async (force = false) => {
+  const dirty = s ? KEYS.filter((k) => d[k] !== s[k]) : []
+  const save = async (force = false): Promise<boolean> => {
+    if (!s) return true
     try {
       const body: Settings = Object.fromEntries(dirty.map((k) => [k, d[k]]))
       if (force) body._force = '1'
       const r = await put<Settings>('/settings', body)
       setS(r); setD(r)
       toast.success('访问控制已保存')
+      return true
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && e.data.lockout) {
         if (await confirm('会把你自己挡在外面', <>{e.message}<br />如果仍要保存，之后只能在 OpenWrt 后台的插件页点击「重置面板访问控制」恢复。</>, { danger: true, ok: '仍然保存' })) return save(true)
-        return
+        return false
       }
       toast.error((e as Error).message)
+      return false
     }
   }
 
+  const { bar } = useUnsaved({ dirty: dirty.length > 0, save: () => save(), reset: () => { if (s) { setD(s); setRev((x) => x + 1) } }, count: dirty.length, note: '决定谁能打开面板；保存前会检查会不会把你自己挡在外面' })
+  if (!s) return <PageHeader title="面板访问控制" />
+
+  const setArr = (k: string, v: string[]) => setD({ ...d, [k]: JSON.stringify(v) })
+  const tzs = arr(d['access.wan.timezones'])
+
   return (
     <>
-      <PageHeader title="面板访问控制" desc="决定谁能打开这个面板。被拒绝的访问会看到「拒绝访问」页面，并记入访问记录。">
-        <Button size="sm" disabled={!dirty.length} onClick={() => save()}>保存{dirty.length ? `（${dirty.length}）` : ''}</Button>
-      </PageHeader>
+      <PageHeader title="面板访问控制" desc="决定谁能打开这个面板。被拒绝的访问会看到「拒绝访问」页面，并记入访问记录。" />
 
       {me && (
         <div className="mb-4 flex items-start gap-3 rounded-xl border bg-accent/50 px-4 py-3 text-sm">
@@ -132,6 +135,7 @@ export default function Access() {
         <ExternalBans />
       </div>
       {dialog}
+      {bar}
     </>
   )
 }

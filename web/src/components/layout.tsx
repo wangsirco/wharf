@@ -4,6 +4,7 @@ import { TocBar, TocSide } from '@/components/page-toc'
 import { NetBanner } from '@/components/net-banner'
 import {
   Activity, Anchor, ArrowLeftRight, ArrowUpCircle, Ban, BarChart3, BellRing, BrickWall, ClipboardCheck, Cpu, Earth, Globe, Inbox, KeyRound, LayoutDashboard, LogOut, Menu, Monitor, Moon, Network, Puzzle, Rocket, ScrollText, Search as SearchIcon, Server, Settings, ShieldAlert, ShieldHalf, Sparkles, Sun, Users, Waypoints, Wrench, X, Cloud,
+  House,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/lib/auth'
@@ -44,6 +45,7 @@ const nav: { title?: string; items: NavItem[] }[] = [
       { to: '/forwards', label: '端口转发', icon: ArrowLeftRight, perm: 'forwards.view' },
       { to: '/proxy', label: '代理', icon: Rocket, perm: 'proxy.manage' },
       { to: '/controls', label: '设备管控', icon: Ban, perm: 'access.manage' },
+      { to: '/controls/global', label: '全家拦截', icon: House, perm: 'access.manage' },
       { to: '/requests', label: '我的申请', icon: Inbox },
     ],
   },
@@ -108,7 +110,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               <NavLink
                 key={i.to}
                 to={i.to}
-                end={i.to === '/'}
+                end={i.to === '/' || i.to === '/controls'}
                 onClick={onNavigate}
                 className={({ isActive }) => cn(
                   'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-sidebar-foreground transition-colors hover:bg-muted',

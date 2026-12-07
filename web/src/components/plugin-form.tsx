@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ExternalLink, Plus, RotateCcw, Save, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { ExternalLink, Plus, X } from 'lucide-react'
 import {
   checkDatatype, editableKind, flagOn, initialValues, plainText, sanitizeHTML, sectionChanges, visible, vkey,
   type FMap, type FOpt, type FormBlock, type FSection, type UciChange, type Values,
@@ -11,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useUnsaved } from '@/components/unsaved'
 
 // PluginForm draws a plugin page (from LuCI CBI or a JS view) in Wharf's design.
 // Only plain uci options are editable here; anything the plugin handles with its
@@ -19,8 +21,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 const Html = ({ html, className }: { html?: string | null; className?: string }) =>
   html ? <span className={className} dangerouslySetInnerHTML={{ __html: sanitizeHTML(html) }} /> : null
 
-export function PluginForm({ blocks, editable, luciURL, saving, onSave, onDirty }: {
-  blocks: FormBlock[]; editable: boolean; luciURL: string; saving?: boolean; onSave: (changes: UciChange[]) => void; onDirty?: (dirty: boolean) => void
+export function PluginForm({ blocks, editable, luciURL, onSave, onDirty }: {
+  blocks: FormBlock[]; editable: boolean; luciURL: string; onSave: (changes: UciChange[]) => Promise<boolean>; onDirty?: (dirty: boolean) => void
 }) {
   const initial = useMemo(() => {
     const m: Record<string, Values> = {}
@@ -47,6 +49,13 @@ export function PluginForm({ blocks, editable, luciURL, saving, onSave, onDirty 
     setErrors((e) => { const n = { ...e }; const k = `${key}|${sid}|${o.option}`; if (err) n[k] = err; else delete n[k]; return n })
   }
   const hasErrors = Object.keys(errors).length > 0
+  const { bar } = useUnsaved({
+    dirty: editable && changes.length > 0,
+    save: async () => { if (hasErrors) { toast.error('有格式不正确的内容，改好再保存'); return false } return onSave(changes) },
+    reset: () => { setVals(initial); setErrors({}) },
+    count: changes.reduce((n, c) => n + Object.keys(c.values ?? {}).length + (c.options?.length ?? 0), 0),
+    note: hasErrors ? '有格式不正确的内容' : '保存后插件会按自己的方式重新加载',
+  })
 
   return (
     <div className="grid gap-4">
@@ -55,15 +64,7 @@ export function PluginForm({ blocks, editable, luciURL, saving, onSave, onDirty 
         if (b.type === 'html') return <div key={bi} className="plugin-html rounded-xl border bg-card p-4 text-sm"><Html html={b.html} /></div>
         return <MapView key={bi} map={b.map} bi={bi} vals={vals} errors={errors} editable={editable && !b.map.readonly && !b.map.json && !!b.map.config} luciURL={luciURL} set={set} />
       })}
-      {editable && changes.length > 0 && (
-        <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-xl border bg-card/95 px-4 py-2.5 shadow-lg backdrop-blur">
-          <span className="text-sm">改了 {changes.reduce((n, c) => n + Object.keys(c.values ?? {}).length + (c.options?.length ?? 0), 0)} 项</span>
-          {hasErrors && <span className="text-xs text-destructive">有格式不正确的内容</span>}
-          <span className="flex-1" />
-          <Button variant="outline" size="sm" onClick={() => { setVals(initial); setErrors({}) }}><RotateCcw /> 还原</Button>
-          <Button size="sm" disabled={saving || hasErrors} onClick={() => onSave(changes)}><Save /> 保存并应用</Button>
-        </div>
-      )}
+      {bar}
     </div>
   )
 }

@@ -119,6 +119,14 @@ export interface DevicePolicy {
   status: { blocked: boolean; reason: string } | null
 }
 
+export interface DNSOffender { ip: string; mac: string; dns: string; port: number; seen: number }
+export interface GlobalBlock {
+  enabled: boolean; targets: string[]; exempt: string[]; force_dns: string[]
+  exists: boolean; editable: boolean
+  status: { enabled: boolean; active: boolean; domains: number; cidrs: number; bypass_wanted: boolean; bypass_up: boolean; error?: string; offenders: DNSOffender[] } | null
+  expanded?: { domains: string[] | null; cidrs: number }
+}
+
 export interface Overview {
   today: { up: number; down: number; dns_requests: number; dns_blocked: number }
   devices?: { online: number; total: number; new_24h: number; controlled: number; blocked: number }

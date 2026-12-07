@@ -194,7 +194,6 @@ function PageView({ pkg, page, manage }: { pkg: string; page: ImportedPage; mana
   const [formKey, setFormKey] = useState(0)
   const [err, setErr] = useState('')
   const [syncing, setSyncing] = useState(false)
-  const [saving, setSaving] = useState(false)
   const [gen, setGen] = useState(0)
   const dirty = useRef(false)
   const luci = luciBase() + page.path
@@ -219,13 +218,13 @@ function PageView({ pkg, page, manage }: { pkg: string; page: ImportedPage; mana
   }, [pkg, page.path, gen]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async (changes: UciChange[]) => {
-    setSaving(true)
     try {
       await put('/plugins/save', { pkg, title: page.title, changes })
       toast.success('已保存并应用，插件会按自己的方式重新加载')
       dirty.current = false
       setGen((g) => g + 1)
-    } catch (e) { toast.error((e as Error).message) } finally { setSaving(false) }
+      return true
+    } catch (e) { toast.error((e as Error).message); return false }
   }
 
   if (err) {
@@ -242,7 +241,7 @@ function PageView({ pkg, page, manage }: { pkg: string; page: ImportedPage; mana
   return (
     <div className="grid gap-3">
       {!manage && <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">你只有查看权限，密码类内容已隐藏。</p>}
-      <PluginForm key={formKey} blocks={blocks} editable={manage} luciURL={luci} saving={saving} onSave={save} onDirty={(d) => { dirty.current = d }} />
+      <PluginForm key={formKey} blocks={blocks} editable={manage} luciURL={luci} onSave={save} onDirty={(d) => { dirty.current = d }} />
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         {syncing && <Loader2 className="size-3 animate-spin" />}
         由 Wharf 从插件的 {page.kind === 'view' ? 'JavaScript 页面' : 'Lua 页面'}转换{syncing ? '，正在同步最新状态' : ''}。如果显示不对，<a className="text-primary hover:underline" href={luci} target="_blank" rel="noreferrer">在 LuCI 中打开</a>原页面。

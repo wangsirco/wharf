@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { useUnsaved } from '@/components/unsaved'
 
 interface Zone { section: string; name: string; network: string[] | null; input: string; output: string; forward: string; masq: boolean; mtu_fix: boolean; device: string[] | null; subnet: string[] | null }
 interface Fwd { section: string; src: string; dest: string; enabled: boolean }
@@ -42,7 +43,7 @@ export default function FirewallPage() {
     if (r?.pending) toast.success('已生效。确认网络正常后在顶部点「一切正常，保留」', { duration: 8000 })
     netChanged(); reload()
   }
-  const run = async (f: () => Promise<{ pending?: Pending }>) => { try { done(await f()) } catch (e) { toast.error((e as Error).message) } }
+  const run = async (f: () => Promise<{ pending?: Pending }>) => { try { done(await f()); return true } catch (e) { toast.error((e as Error).message); return false } }
   const orphans = Object.entries(data?.orphans ?? {}).filter(([, l]) => l?.length)
   const rules = (data?.rules ?? []).filter((r) => showManaged || !r.managed)
   const managedCount = (data?.rules ?? []).filter((r) => r.managed).length
@@ -192,9 +193,10 @@ function PolicySelect({ value, onChange, disabled }: { value: string; onChange: 
   )
 }
 
-function Defaults({ d, manage, onSave }: { d: NonNullable<FwResp['defaults']>; manage: boolean; onSave: (v: unknown) => void }) {
+function Defaults({ d, manage, onSave }: { d: NonNullable<FwResp['defaults']>; manage: boolean; onSave: (v: unknown) => Promise<boolean> }) {
   const [v, setV] = useState(d)
   const dirty = JSON.stringify(v) !== JSON.stringify(d)
+  const { bar } = useUnsaved({ dirty: manage && dirty, save: () => onSave(v), reset: () => setV(d), note: '防火墙默认策略：生效后要在倒计时内确认' })
   return (
     <Section title="默认策略" desc="没有被任何区域或规则匹配到的流量怎么处理。">
       <div className="grid gap-3 p-4 md:grid-cols-3">
@@ -208,17 +210,12 @@ function Defaults({ d, manage, onSave }: { d: NonNullable<FwResp['defaults']>; m
           <Switch checked={v.flow_offloading} disabled={!manage} onCheckedChange={(c) => setV({ ...v, flow_offloading: !!c, flow_offloading_hw: c ? v.flow_offloading_hw : false })} />
         </label>
       </div>
-      {manage && dirty && (
-        <div className="flex justify-end gap-2 border-t px-4 py-2">
-          <Button variant="outline" size="sm" onClick={() => setV(d)}>还原</Button>
-          <Button size="sm" onClick={() => onSave(v)}>保存并应用</Button>
-        </div>
-      )}
+      {bar}
     </Section>
   )
 }
 
-function ZoneEditor({ zone, ifaces, onClose, onSave }: { zone: Zone | null; ifaces: string[]; onClose: () => void; onSave: (b: unknown) => Promise<void> }) {
+function ZoneEditor({ zone, ifaces, onClose, onSave }: { zone: Zone | null; ifaces: string[]; onClose: () => void; onSave: (b: unknown) => Promise<unknown> }) {
   const [v, setV] = useState({ name: zone?.name ?? '', network: zone?.network ?? [], input: zone?.input || 'REJECT', output: zone?.output || 'ACCEPT', forward: zone?.forward || 'REJECT', masq: zone?.masq ?? false, mtu_fix: zone?.mtu_fix ?? false })
   const [busy, setBusy] = useState(false)
   const fixed = zone?.name === 'lan' || zone?.name === 'wan'
@@ -254,7 +251,7 @@ function ZoneEditor({ zone, ifaces, onClose, onSave }: { zone: Zone | null; ifac
   )
 }
 
-function RuleEditor({ rule, zones, onClose, onSave }: { rule: Rule | null; zones: string[]; onClose: () => void; onSave: (b: unknown) => Promise<void> }) {
+function RuleEditor({ rule, zones, onClose, onSave }: { rule: Rule | null; zones: string[]; onClose: () => void; onSave: (b: unknown) => Promise<unknown> }) {
   const [v, setV] = useState({
     name: rule?.name ?? '', src: rule?.src ?? 'wan', dest: rule?.dest ?? '', proto: rule?.proto ?? ['tcp', 'udp'], src_ip: (rule?.src_ip ?? []).join(' '), dest_ip: (rule?.dest_ip ?? []).join(' '),
     src_port: rule?.src_port ?? '', dest_port: rule?.dest_port ?? '', target: rule?.target ?? 'ACCEPT', family: rule?.family || 'any', icmp_type: (rule?.icmp_type ?? []).join(' '),

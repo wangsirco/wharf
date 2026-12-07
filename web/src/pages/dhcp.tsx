@@ -12,6 +12,7 @@ import { Empty, ErrorBox, Field, HalfPanel, Pill, Section, useConfirm } from '@/
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { useUnsaved } from '@/components/unsaved'
 
 interface Pool {
   section: string; interface: string; start: string; limit: string; leasetime: string; ignore: boolean; force: boolean
@@ -163,15 +164,15 @@ export default function DHCPPage() {
 
 function DNSCard({ d, manage, onSaved }: { d: DnsCfg; manage: boolean; onSaved: () => void }) {
   const [v, setV] = useState({ ...d, server: (d.server ?? []).join('\n'), rebind_domain: (d.rebind_domain ?? []).join('\n') })
-  const [busy, setBusy] = useState(false)
   const dirty = useMemo(() => JSON.stringify(v) !== JSON.stringify({ ...d, server: (d.server ?? []).join('\n'), rebind_domain: (d.rebind_domain ?? []).join('\n') }), [v, d])
   const save = async () => {
-    setBusy(true)
     try {
       await put('/net/dns', { ...v, server: v.server.split(/\s+/).filter(Boolean), rebind_domain: v.rebind_domain.split(/\s+/).filter(Boolean) })
       toast.success('DNS 设置已生效'); onSaved()
-    } catch (e) { toast.error((e as Error).message) } finally { setBusy(false) }
+      return true
+    } catch (e) { toast.error((e as Error).message); return false }
   }
+  const { bar } = useUnsaved({ dirty: manage && dirty, save, reset: () => setV({ ...d, server: (d.server ?? []).join('\n'), rebind_domain: (d.rebind_domain ?? []).join('\n') }), note: 'DNS 设置' })
   const sw = (k: 'noresolv' | 'rebind_protection' | 'filter_aaaa' | 'localservice', label: string, hint: string) => (
     <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
       <span>{label}<span className="block text-xs text-muted-foreground">{hint}</span></span>
@@ -204,12 +205,7 @@ function DNSCard({ d, manage, onSaved }: { d: DnsCfg; manage: boolean; onSaved: 
           {d.logqueries && <p className="text-xs text-muted-foreground">查询日志由 Wharf 的「NextDNS 统计」和设备画像使用，在这里不显示开关。</p>}
         </div>
       </div>
-      {manage && dirty && (
-        <div className="flex justify-end gap-2 border-t px-4 py-2">
-          <Button variant="outline" size="sm" onClick={() => setV({ ...d, server: (d.server ?? []).join('\n'), rebind_domain: (d.rebind_domain ?? []).join('\n') })}>还原</Button>
-          <Button size="sm" disabled={busy} onClick={save}>{busy && <Loader2 className="animate-spin" />} 保存</Button>
-        </div>
-      )}
+      {bar}
     </Section>
   )
 }

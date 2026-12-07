@@ -15,6 +15,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useUnsaved } from '@/components/unsaved'
 
 interface HW {
   hw: { cpu_model: string; cores: number; cpu: number; per_core: number[] | null; temps: { name: string; c: number }[] | null; disks: { mount: string; dev: string; total: number; used: number }[] | null }
@@ -186,13 +187,14 @@ function RebootSchedule() {
   const { data, reload } = useApi<Sched>('/system/reboot-schedule')
   const [d, setD] = useState<Sched | null>(null)
   useEffect(() => { if (data) setD({ ...data, days: data.days ?? [] }) }, [data])
-  if (!d) return null
-  const days = d.days ?? []
-  const dirty = JSON.stringify({ ...d, days: [...days].sort() }) !== JSON.stringify({ ...data, days: [...(data?.days ?? [])].sort() })
+  const days = d?.days ?? []
+  const dirty = !!d && JSON.stringify({ ...d, days: [...days].sort() }) !== JSON.stringify({ ...data, days: [...(data?.days ?? [])].sort() })
   const save = async () => {
-    try { await runAction('system.reboot_schedule', d); reload() } catch (e) { toast.error((e as Error).message) }
+    try { await runAction('system.reboot_schedule', d); reload(); return true } catch (e) { toast.error((e as Error).message); return false }
   }
   const editable = can('system.manage')
+  const { bar } = useUnsaved({ dirty: editable && dirty, save, reset: () => { if (data) setD({ ...data, days: data.days ?? [] }) }, note: '定时重启' })
+  if (!d) return null
   return (
     <Section title="定时重启" desc="长期运行的路由器定期重启可以释放内存；不选星期则每天执行"
       action={<Switch checked={d.enabled} disabled={!editable} onCheckedChange={(v) => setD({ ...d, enabled: v })} />}>
@@ -210,7 +212,7 @@ function RebootSchedule() {
             )
           })}
         </div>
-        {editable && <div><Button size="sm" disabled={!dirty} onClick={save}>保存</Button></div>}
+        {bar}
       </div>
     </Section>
   )

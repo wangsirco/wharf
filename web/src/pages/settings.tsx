@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { AccessAddressCard } from '@/components/access-address'
+import { useUnsaved } from '@/components/unsaved'
 
 type Settings = Record<string, string>
 interface AgentStatus { ok: boolean; url: string; error?: string; version?: string; hostname?: string; firewall?: string; time?: number }
@@ -43,23 +44,26 @@ export default function SettingsPage() {
   const [rulesBusy, setRulesBusy] = useState(false)
 
   useEffect(() => { get<Settings>('/settings').then((r) => { setS(r); setDraft(r) }) }, [])
-  if (!s || !meta) return <PageHeader title="系统设置" />
-
-  const required: string[] = JSON.parse(draft['approval.required'] || '[]')
-  const toggleApproval = (k: string, on: boolean) =>
-    setDraft({ ...draft, 'approval.required': JSON.stringify(on ? [...required, k] : required.filter((x) => x !== k)) })
-  const dirty = Object.keys(draft).filter((k) => draft[k] !== s[k])
-  const tabDirty = (t: string) => dirty.filter((k) => keyTab(k) === t).length
-
+  const dirty = s ? Object.keys(draft).filter((k) => draft[k] !== s[k]) : []
   const save = async () => {
+    if (!s) return true
     try {
       const body = Object.fromEntries(dirty.map((k) => [k, k.startsWith('ui.') ? draft[k].trim() : draft[k]]))
       const r = await put<Settings>('/settings', body)
       setS(r); setDraft(r)
       if (dirty.some((k) => k.startsWith('ui.'))) refreshBrand()
       toast.success('设置已保存')
-    } catch (e) { toast.error((e as Error).message) }
+      return true
+    } catch (e) { toast.error((e as Error).message); return false }
   }
+  const { bar } = useUnsaved({ dirty: dirty.length > 0, save, reset: () => { if (s) setDraft(s) }, count: dirty.length, note: '修改会记入审计，可以还原' })
+  if (!s || !meta) return <PageHeader title="系统设置" />
+
+  const required: string[] = JSON.parse(draft['approval.required'] || '[]')
+  const toggleApproval = (k: string, on: boolean) =>
+    setDraft({ ...draft, 'approval.required': JSON.stringify(on ? [...required, k] : required.filter((x) => x !== k)) })
+  const tabDirty = (t: string) => dirty.filter((k) => keyTab(k) === t).length
+
   const updateRules = async () => {
     setRulesBusy(true)
     try { const r = await post<{ version: string; updated_at: string }>('/rules/update'); toast.success(`规则库已更新（${r.version}）`); setS((x) => (x ? { ...x, 'rules.updated_at': r.updated_at } : x)) } catch (e) { toast.error((e as Error).message) } finally { setRulesBusy(false) }
@@ -71,9 +75,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="系统设置" desc="所有设置的修改都会记入审计，并可还原。">
-        <Button size="sm" disabled={!dirty.length} onClick={save}>保存{dirty.length ? `（${dirty.length}）` : ''}</Button>
-      </PageHeader>
+      <PageHeader title="系统设置" desc="所有设置的修改都会记入审计，并可还原。" />
       <Tabs value={tab} onValueChange={(v) => setQ(v ? { tab: String(v) } : {}, { replace: true })}>
         <TabsList className="mb-4">
           {SETTINGS_TABS.map(([k, l]) => <TabsTrigger key={k} value={k} className="px-3">{l}{tabDirty(k) > 0 && <span className="ml-1 size-1.5 rounded-full bg-primary" />}</TabsTrigger>)}
@@ -182,6 +184,7 @@ export default function SettingsPage() {
         </Section>
         </>}
       </div>
+      {bar}
     </>
   )
 }

@@ -26,6 +26,7 @@ const PAGES: { to: string; label: string; perm?: string; super?: boolean; kw: st
   { to: '/alerts', label: '告警推送', super: true, kw: 'alerts gaojing telegram serverchan' },
   { to: '/forwards', label: '端口转发', perm: 'forwards.view', kw: 'forward port zhuanfa' },
   { to: '/controls', label: '设备管控', perm: 'access.manage', kw: 'control block duanwang guankong' },
+  { to: '/controls/global', label: '全家拦截（所有设备都打不开的网站）', perm: 'access.manage', kw: 'global block quanjia lanjie pingbi heimingdan sony' },
   { to: '/system', label: '系统维护', perm: 'system.view', kw: 'system reboot chongqi log rizhi backup beifen cpu disk plugin chajian' },
   { to: '/tools', label: '网络工具', perm: 'system.view', kw: 'tools wol wake huanxing upnp hosts jiexi' },
   { to: '/users', label: '用户与权限', super: true, kw: 'users yonghu' },
