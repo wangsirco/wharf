@@ -399,6 +399,9 @@ func refreshPlugins() []Plugin {
 	return out
 }
 
+// pluginDaemons: services a LuCI app drives without depending on their package
+var pluginDaemons = map[string][]string{"dockerman": {"dockerd"}}
+
 func scanPlugins() []Plugin {
 	st := opkgStatus()
 	var rc map[string]struct {
@@ -482,7 +485,8 @@ func scanPlugins() []Plugin {
 		}
 		// binaries of direct backend dependencies (xray for PassWall, dockerd for dockerman …)
 		for _, dep := range pl.Depends {
-			if commonPkg(dep) {
+			// a dependency with a LuCI app of its own is that app's (dockerman uses ttyd for its console)
+			if _, own := st["luci-app-"+dep]; commonPkg(dep) || own {
 				continue
 			}
 			for _, f := range pkgFiles(dep) {
@@ -498,7 +502,8 @@ func scanPlugins() []Plugin {
 			}
 		}
 		// init scripts some installers create outside opkg (e.g. "nextdns install")
-		for _, n := range append([]string{strings.TrimPrefix(name, "luci-app-")}, pl.Configs...) {
+		short := strings.TrimPrefix(name, "luci-app-")
+		for _, n := range append(append([]string{short}, pluginDaemons[short]...), pl.Configs...) {
 			if fileExists("/etc/init.d/"+n) && !commonPkg(n) && n != "network" && n != "firewall" && n != "dhcp" {
 				svcNames = appendUniq(svcNames, n)
 			}

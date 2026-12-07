@@ -210,7 +210,10 @@ func Services() []SvcStatus {
 		st := rc[d.Name]
 		s := SvcStatus{Name: d.Name, Label: d.Label, Desc: d.Desc, Running: st.Running, Critical: d.Critical, Enabled: st.Enabled}
 		if d.UCI != "" {
-			s.Enabled = st.Enabled && uciValue(d.UCI) == "1"
+			on := uciValue(d.UCI) == "1"
+			s.Enabled = st.Enabled && on
+			// with its own switch off the init script still "runs" (rc list says so) but does nothing
+			s.Running = s.Running && on
 		}
 		out = append(out, s)
 	}
