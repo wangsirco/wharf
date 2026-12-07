@@ -42,7 +42,7 @@ export default function World() {
   const major = (data?.countries ?? []).filter((c) => c.bytes >= 1 << 20).length
   return (
     <>
-      <PageHeader title="全球流量" desc={`从${(data?.origin?.city || '家').replace(/\s*\(.*\)$/, '')}出发，流量去往了哪些国家和地区（按 IP 离线库定位）${n ? ` · 主要 ${major} 个国家 / 地区（超过 1 MB），共 ${n} 个有过连接` : ''}`}>
+      <PageHeader title="全球流量" desc={`从 ${(data?.origin?.city || '家').replace(/\s*\(.*\)$/, '')} 出发，流量去往了哪些国家和地区（按 IP 离线库定位）${n ? ` · 主要 ${major} 个国家 / 地区（超过 1 MB），共 ${n} 个有过连接` : ''}`}>
         <Tabs value={range} onValueChange={(v) => setRange(String(v))}>
           <TabsList>{RANGES.map(([k, l]) => <TabsTrigger key={k} value={k}>{l}</TabsTrigger>)}</TabsList>
         </Tabs>

@@ -24,6 +24,7 @@ const ipNum = (ip: string) => ip.split('.').reduce((a, b) => a * 256 + Number(b)
 // quickBlock toggles "cut internet" while keeping the rest of the device's policy.
 export async function quickBlock(d: Pick<Device, 'mac' | 'name'>, on: boolean) {
   const p = await get<DevicePolicy>(`/devices/${encodeURIComponent(d.mac)}/policy`)
+  if (p.exists && !p.editable) throw new Error(`这台设备的管控是「${p.owner_name || '其他管理员'}」设的，只有设置的人或超级管理员能改。`)
   return runAction('device.policy.save', { ...p, name: p.name || d.name, block: on })
 }
 

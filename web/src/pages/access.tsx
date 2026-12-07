@@ -128,7 +128,7 @@ export default function Access() {
 
         <Section title="前端 IP 检查" desc="访问者的浏览器向 ip.sb 查询自己的出口 IP 并上报，用于发现分流代理">
           <label className="flex items-center justify-between gap-4 p-4">
-            <span className="text-sm text-muted-foreground">若 ip.sb 看到的 IP 与服务器看到的不同，访问记录会标记为「疑似代理」。上报数据由浏览器提供，仅作参考，不参与放行判断。</span>
+            <span className="text-sm text-muted-foreground">若 ip.sb 看到的 IP 与服务器看到的不同（在家里访问时，与家里的公网 IP 不同），访问记录会标记为「疑似代理」。上报数据由浏览器提供，仅作参考，不参与放行判断。</span>
             <Switch checked={d['access.ipsb'] === '1'} onCheckedChange={(c) => setD({ ...d, 'access.ipsb': c ? '1' : '0' })} />
           </label>
         </Section>

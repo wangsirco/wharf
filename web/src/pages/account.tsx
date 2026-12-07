@@ -9,23 +9,15 @@ import { LoginMode, panelURL, useReauth, type PasskeyList } from '@/components/l
 import { ago, datetime } from '@/lib/format'
 import { Empty } from '@/components/common'
 import { toast } from 'sonner'
-import { useAuth } from '@/lib/auth'
 import { PageHeader } from '@/components/layout'
-import { Field, Section } from '@/components/common'
+import { Section } from '@/components/common'
 import { Button } from '@/components/ui/button'
+import { PasswordChange } from '@/components/password-change'
 import { Input } from '@/components/ui/input'
 
 export default function Account() {
-  const { refresh } = useAuth()
+
   const { data: pk, reload } = useApi<PasskeyList>('/me/passkeys')
-  const [f, setF] = useState({ old: '', new: '', confirm: '' })
-  const [busy, setBusy] = useState(false)
-  const save = async () => {
-    if (f.new !== f.confirm) return toast.error('两次输入的新密码不一致')
-    setBusy(true)
-    try { await post('/me/password', { old: f.old, new: f.new }); toast.success('密码已修改，请重新登录'); refresh() }
-    catch (e) { toast.error((e as Error).message) } finally { setBusy(false) }
-  }
   return (
     <>
       <PageHeader title="账号安全" />
@@ -33,13 +25,8 @@ export default function Account() {
         <div className="p-4"><LoginMode pk={pk} reload={reload} /></div>
       </Section>
       <Passkeys data={pk} reload={reload} />
-      <Section title="修改密码" className="mt-4 max-w-lg">
-        <div className="grid gap-4 p-4">
-          <Field label="当前密码"><Input type="password" autoComplete="current-password" value={f.old} onChange={(e) => setF({ ...f, old: e.target.value })} /></Field>
-          <Field label="新密码" hint="至少 8 位"><Input type="password" autoComplete="new-password" value={f.new} onChange={(e) => setF({ ...f, new: e.target.value })} /></Field>
-          <Field label="确认新密码"><Input type="password" autoComplete="new-password" value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} /></Field>
-          <div><Button disabled={busy || !f.old || f.new.length < 8} onClick={save}>修改密码</Button></div>
-        </div>
+      <Section title="修改密码" desc="改完后这台设备保持登录，其他设备需要用新密码重新登录。" className="mt-4 max-w-lg">
+        <div className="p-4"><PasswordChange /></div>
       </Section>
     </>
   )
@@ -50,7 +37,7 @@ function Passkeys({ data, reload }: { data?: PasskeyList | null; reload: () => v
   const { ensure, dialog } = useReauth(data)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
-  const url = (h: string) => panelURL(h, data?.port ?? '', '/account')
+  const url = (h: string) => panelURL(h, data?.port ?? '', '/account', data?.links)
   const [sp] = useSearchParams()
   const wantAdd = sp.get('passkey') === 'add'
   // names of the panel this account has no passkey on yet: carry the sign-in there

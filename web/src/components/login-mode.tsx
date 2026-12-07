@@ -13,10 +13,15 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
 export interface PasskeyList {
   passkeys: { id: number; name: string; rp_id: string; created: number; last_used: number }[]
-  usable: boolean; here: string; hosts: string[]; port: string
+  usable: boolean; here: string; hosts: string[]; port: string; links?: NameLink[]
 }
 
-export const panelURL = (host: string, port: string, path: string) => `https://${host}${port && port !== '443' ? ':' + port : ''}${path}`
+export interface NameLink { host: string; url: string }
+// panelURL: the address a name opens at; the server knows which names need the port.
+export const panelURL = (host: string, port: string, path: string, links?: NameLink[]) => {
+  const l = links?.find((x) => x.host === host)
+  return l ? l.url + path : `https://${host}${port && port !== '443' ? ':' + port : ''}${path}`
+}
 
 export const loginModeNames: Record<string, string> = { password: '密码或 Passkey', two_step: '密码 + Passkey', passkey: '只用 Passkey' }
 
@@ -109,7 +114,7 @@ export function LoginMode({ pk, reload }: { pk?: PasskeyList | null; reload: () 
       {!owned.length && !canAddHere && (
         <p className="text-xs text-muted-foreground">
           后两种需要 Passkey，而 Passkey 只能在面板的域名上添加。请从 {pk.hosts.map((h, i) => (
-            <span key={h}>{i > 0 && ' 或 '}<a className="text-primary underline" href={panelURL(h, pk.port, '/account')}>{h}</a></span>
+            <span key={h}>{i > 0 && ' 或 '}<a className="text-primary underline" href={panelURL(h, pk.port, '/account', pk.links)}>{h}</a></span>
           ))} 打开面板再选择。
         </p>
       )}

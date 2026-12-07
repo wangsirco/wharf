@@ -55,7 +55,7 @@ export interface Visitor {
   asn: number; as_org: string; country: string; region: string; city: string
   ip_tz: string; ip_offset: number | null; client_tz: string; client_offset: number | null
   client_time: string; tz_match: 'match' | 'mismatch' | 'unknown'; user_agent: string; path: string
-  blocked: boolean; reason: string; mac: string; ipsb: string; ipsb_match: '' | 'same' | 'diff'
+  blocked: boolean; reason: string; mac: string; ipsb: string; ipsb_match: '' | 'same' | 'diff' | 'lan'
 }
 
 export interface IPSB { ip: string; asn: number; asn_organization: string; isp: string; country_code: string; country: string; region: string; city: string; timezone: string; offset: number }

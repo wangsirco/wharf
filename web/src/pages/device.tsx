@@ -7,7 +7,7 @@ import { useApi } from '@/lib/hooks'
 import { useAuth } from '@/lib/auth'
 import { useBerth } from '@/lib/berth'
 import { BerthHostTab } from '@/components/berth-host'
-import type { Catalog, Device, LiveHost, ProfileResp, Probe, RemoteRow, TrafficResp } from '@/lib/types'
+import type { Catalog, Device, DevicePolicy, LiveHost, ProfileResp, Probe, RemoteRow, TrafficResp } from '@/lib/types'
 import { ago, bitrate, bytes, datetime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Empty, ErrorBox, Pill, Section, TargetName, VMTag } from '@/components/common'
@@ -44,6 +44,8 @@ export default function DevicePage() {
   const { can } = useAuth()
   const { data: devices, reload } = useApi<Device[]>('/devices', 30000)
   const d = devices?.find((x) => x.mac === mac)
+  // another admin's rules on this device can only be looked at: no quick cut-off / restore then
+  const { data: pol } = useApi<DevicePolicy>(can('access.manage') && mac ? `/devices/${encodeURIComponent(mac)}/policy` : null)
   const [params] = useSearchParams()
   const [tab, setTab] = useState(params.get('tab') ?? (can('traffic.view') ? 'profile' : 'live'))
   const [edit, setEdit] = useState<Device | null>(null)
@@ -57,9 +59,9 @@ export default function DevicePage() {
       <div className="mb-3"><Link to="/devices" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-3.5" /> 设备列表</Link></div>
       <div className="mb-5 flex flex-wrap items-center gap-4">
         <DeviceIcon type={d?.type} online={d?.online} className="size-12 rounded-xl [&_svg]:size-6" />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h1 className="truncate text-xl font-semibold tracking-tight">{devName(d) || (devices ? '未知设备' : '…')}</h1>
+        <div className="min-w-[13rem] flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="min-w-0 break-all text-xl font-semibold tracking-tight sm:truncate">{devName(d) || (devices ? '未知设备' : '…')}</h1>
             <VMTag tag={d?.vm_tag} />
             {berthHost && <Pill tone="blue"><Anchor className="size-3" />Berth 主机</Pill>}
             {d?.is_new && <Pill tone="amber">新设备</Pill>}
@@ -76,7 +78,7 @@ export default function DevicePage() {
           {d?.note && <div className="mt-1 text-sm">{d.note}</div>}
         </div>
         {d && can('devices.manage') && <Button variant="outline" size="sm" onClick={() => setEdit(d)}><Pin /> 静态 IP</Button>}
-        {d && can('access.manage') && (
+        {d && can('access.manage') && (!pol?.exists || pol.editable) && (
           <Button variant={d.blocked ? 'outline' : 'destructive'} size="sm" onClick={async () => {
             try { await quickBlock(d, !d.blocked) } catch (e) { toast.error((e as Error).message) } finally { reload() }
           }}>{d.blocked ? <><ShieldCheck /> 恢复上网</> : <><Ban /> 断网</>}</Button>

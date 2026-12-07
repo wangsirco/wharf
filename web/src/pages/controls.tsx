@@ -15,7 +15,7 @@ export default function Controls() {
   const { data: devices } = useApi<Device[]>('/devices')
   const { data: global } = useApi<GlobalBlock>('/global-block', 30000)
   const navigate = useNavigate()
-  const nameOf = (p: DevicePolicy) => p.name || devices?.find((d) => d.mac === p.mac)?.hostname || p.mac
+  const nameOf = (p: DevicePolicy) => devices?.find((d) => d.mac === p.mac)?.name || p.name || p.mac // the device's name now; the rule keeps the one from when it was made
   const toggle = async (p: DevicePolicy, on: boolean) => {
     try { await runAction('device.policy.save', { ...p, block: on }) } catch (e) { toast.error((e as Error).message) } finally { reload() }
   }

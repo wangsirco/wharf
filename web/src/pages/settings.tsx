@@ -103,7 +103,7 @@ export default function SettingsPage() {
             </label>
             {meta.actions.map((a) => (
               <label key={a.key} className="flex items-center justify-between gap-4 px-4 py-3">
-                <span><span className="text-sm">{a.label}</span><span className="block font-mono text-xs text-muted-foreground">{a.key}</span></span>
+                <span className="text-sm" title={a.key}>{a.label}</span>
                 <Switch checked={required.includes(a.key)} onCheckedChange={(c) => toggleApproval(a.key, !!c)} />
               </label>
             ))}
@@ -222,7 +222,7 @@ function NextDNSSettings({ draft, setDraft, saved }: { draft: Settings; setDraft
             <Input placeholder="自动" value={draft['nextdns.profile'] ?? ''} onChange={(e) => setDraft({ ...draft, 'nextdns.profile': e.target.value.trim() })} />
           )}
         </Field>
-        <Field label="设备 DNS 统计来源" hint="dnsmasq：路由器本地日志（推荐，天然按设备区分）；NextDNS：使用 NextDNS 日志，需先在「DNS」页开启按设备识别">
+        <Field label="设备 DNS 统计来源" hint="dnsmasq：路由器本地日志（推荐，天然按设备区分）；NextDNS：使用 NextDNS 日志，需先在「NextDNS 统计」页开启「按设备识别」">
           <select className="h-8 rounded-lg border bg-transparent px-2 text-sm" value={draft['dns.source'] ?? 'dnsmasq'} onChange={(e) => setDraft({ ...draft, 'dns.source': e.target.value })}>
             <option value="dnsmasq">路由器 dnsmasq 日志</option>
             <option value="nextdns">NextDNS 日志</option>

@@ -74,7 +74,7 @@ export default function DHCPPage() {
             <div key={p.section} className={cn('grid gap-2 rounded-xl border p-3', p.ignore && 'opacity-70')}>
               <div className="flex items-center gap-2">
                 <span className="font-semibold">{p.interface.toUpperCase()}</span>
-                {p.subnet && <span className="font-mono text-xs text-muted-foreground">{p.subnet}</span>}
+                {p.subnet && p.subnet !== '/' && <span className="font-mono text-xs text-muted-foreground">{p.subnet}</span>}
                 {p.ignore ? <Pill>不分配地址</Pill> : <Pill tone="green">正在分配</Pill>}
                 <span className="flex-1" />
                 {manage && <Button variant="ghost" size="icon-sm" onClick={() => setPool(p)}><Pencil /></Button>}
@@ -111,7 +111,7 @@ export default function DHCPPage() {
             <div key={h.section} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm">
               <span className="w-32 font-mono">{h.ip}</span>
               <span className="min-w-0 flex-1 truncate">{h.name || <span className="text-muted-foreground">未命名</span>}</span>
-              <span className="font-mono text-xs text-muted-foreground">{h.mac?.join(' ')}</span>
+              <span className="font-mono text-xs text-muted-foreground">{h.mac?.map((m) => m.toLowerCase()).join(' ')}</span>
               {h.leasetime && <span className="text-xs text-muted-foreground">租期 {leaseLabel(h.leasetime)}</span>}
               {manage && (
                 <span className="flex gap-1">
@@ -131,7 +131,7 @@ export default function DHCPPage() {
             <div key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm">
               <span className="w-32 font-mono">{l.ipaddr}</span>
               <span className="min-w-0 flex-1 truncate">{l.hostname || <span className="text-muted-foreground">无主机名</span>}</span>
-              <span className="font-mono text-xs text-muted-foreground">{l.macaddr?.toUpperCase()}</span>
+              <span className="font-mono text-xs text-muted-foreground">{l.macaddr?.toLowerCase()}</span>
               <span className="w-28 text-right text-xs text-muted-foreground">{l.expires == null ? '' : l.expires <= 0 ? '已过期' : `${Math.round(l.expires / 60)} 分钟后到期`}</span>
               {manage && !data?.hosts?.some((h) => h.mac?.some((m) => m.toUpperCase() === l.macaddr?.toUpperCase())) && (
                 <Button variant="ghost" size="sm" onClick={() => setHost({ name: l.hostname ?? '', mac: [l.macaddr?.toUpperCase() ?? ''], ip: l.ipaddr ?? '' })}>固定这个地址</Button>

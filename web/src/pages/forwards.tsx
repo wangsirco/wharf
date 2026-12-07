@@ -23,6 +23,9 @@ interface ListResp { items: Forward[]; quota: number; used: number }
 
 const protoLabel = (p: string) => (p === 'tcp udp' ? 'TCP+UDP' : p.toUpperCase())
 
+// services that get scanned and brute-forced as soon as they face the internet
+const RISKY: Record<string, string> = { '22': 'SSH ', '23': 'Telnet ', '21': 'FTP ', '3389': '远程桌面', '5900': 'VNC ', '445': 'SMB 共享', '139': 'SMB 共享', '8006': 'PVE 后台', '3306': 'MySQL ', '5432': 'PostgreSQL ', '6379': 'Redis ' }
+
 function SourceCell({ f, regions }: { f: Forward; regions?: RegionInfo[] | null }) {
   if (f.mode === 'restrict') {
     const items = [...f.regions.map((r) => regionLabel(r, regions)), ...f.allow]
@@ -33,9 +36,11 @@ function SourceCell({ f, regions }: { f: Forward; regions?: RegionInfo[] | null 
       </span>
     )
   }
+  const risk = RISKY[f.lan_port]
   return (
     <span className="flex flex-wrap items-center gap-1">
       <Pill tone="amber"><Globe2 className="size-3" />所有人</Pill>
+      {risk && <span title={`${risk}对整个互联网开放，会不停被人扫描、试密码。建议改成「仅允许指定来源」（比如只放行你所在的地区），或者用 Tailscale / 隧道访问。`}><Pill tone="red"><ShieldBan className="size-3" />{risk}对外开放</Pill></span>}
       {f.deny.length > 0 && <Pill tone="red"><ShieldBan className="size-3" />黑名单 {f.deny.length}</Pill>}
     </span>
   )

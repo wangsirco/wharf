@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field, ErrorBox } from '@/components/common'
 import { CertHelp } from '@/components/cert-help'
+import { panelURL } from '@/components/login-mode'
 import { browserTZ } from '@/lib/beacon'
 import { finishSecondStep, passkeyLogin, passkeySupported, type SecondStep } from '@/lib/passkey'
 import { KeyRound } from 'lucide-react'
@@ -53,6 +54,12 @@ export default function Login() {
           </div>
         ) : (
           <div className="grid gap-4">
+            {brand.first_run && (
+              <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs leading-relaxed">
+                <p className="font-medium text-foreground">第一次使用？</p>
+                <p className="mt-1 text-muted-foreground">初始用户名和密码在路由器的 LuCI 里：「服务 → Wharf 码头」页面上就能看到。登录后请改成你自己的密码。</p>
+              </div>
+            )}
             <Field label="用户名"><Input autoFocus autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} /></Field>
             <Field label="密码"><Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
             {error && <ErrorBox>{error}</ErrorBox>}
@@ -64,10 +71,10 @@ export default function Login() {
                 <Button type="button" variant="outline" disabled={busy} className="h-9" onClick={usePasskey}><KeyRound /> 用 Passkey 登录</Button>
               </>
             )}
-            {pk && !onName && (
+            {pk && !onName && !brand.first_run && (
               <p className="text-center text-xs text-muted-foreground">
                 想用 Passkey（Face ID / 指纹）登录？请通过 {pk.hosts.map((h, i) => (
-                  <span key={h}>{i > 0 && ' 或 '}<a className="text-primary underline" href={`https://${h}${pk.port && pk.port !== '443' ? ':' + pk.port : ''}/login`}>{h}</a></span>
+                  <span key={h}>{i > 0 && ' 或 '}<a className="text-primary underline" href={panelURL(h, pk.port, '/login', pk.links)}>{h}</a></span>
                 ))} 打开面板
               </p>
             )}

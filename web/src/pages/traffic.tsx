@@ -26,7 +26,7 @@ export default function Traffic() {
   const total = (data?.up ?? 0) + (data?.down ?? 0)
   const devices = data?.devices ?? []
   const max = Math.max(1, ...devices.map((d) => d.up + d.down))
-  const uploaders = useMemo(() => [...devices].filter((d) => d.up > d.down && d.up > 50 << 20).sort((a, b) => b.up - a.up).slice(0, 3), [devices])
+  const uploaders = useMemo(() => [...devices].filter((d) => d.up > 50 << 20).sort((a, b) => b.up - a.up).slice(0, 3), [devices]) // the biggest senders, in order
   const label = (t: number) => {
     const x = new Date(t * 1000)
     return data?.step === 86400 ? `${x.getMonth() + 1}/${x.getDate()}` : `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, '0')}:00`
@@ -41,7 +41,7 @@ export default function Traffic() {
       <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={Database} label="总流量" value={bytes(total)} />
         <Kpi icon={ArrowDown} label="下载" value={bytes(data?.down ?? 0)} sub={total ? `占 ${(((data?.down ?? 0) / total) * 100).toFixed(0)}%` : ''} />
-        <Kpi icon={ArrowUp} label="上传" value={bytes(data?.up ?? 0)} sub={uploaders.length ? `主要来自 ${uploaders.map((d) => d.name || d.ip).join('、')}` : total ? `占 ${(((data?.up ?? 0) / total) * 100).toFixed(0)}%` : ''}
+        <Kpi icon={ArrowUp} label="上传" value={bytes(data?.up ?? 0)} sub={uploaders.length ? `占 ${(((data?.up ?? 0) / total) * 100).toFixed(0)}% · 主要来自 ${uploaders.map((d) => d.name || d.ip).join('、')}` : total ? `占 ${(((data?.up ?? 0) / total) * 100).toFixed(0)}%` : ''}
           tone={(data?.up ?? 0) > (data?.down ?? 0) ? 'amber' : undefined} />
         <Kpi icon={MonitorSmartphone} label="有流量的设备" value={devices.length} />
       </div>

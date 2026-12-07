@@ -95,6 +95,8 @@ function Installed() {
 function PluginCard({ p, onImport }: { p: PluginItem; onImport?: () => void }) {
   const [st, tone] = pluginState(p)
   const pages = formPages(p).length
+  // one pill per port and protocol: the same port on IPv4 and IPv6 (or several addresses) is one service
+  const ports = (p.ports ?? []).filter((x) => !x.local).filter((x, i, a) => a.findIndex((y) => y.port === x.port && y.proto === x.proto) === i)
   return (
     <Link to={`/plugins/${p.pkg}`} className={cn('group grid content-start gap-2 rounded-xl border bg-card p-4 transition-colors hover:border-primary/40', p.covered && 'opacity-75')}>
       <div className="flex items-start gap-3">
@@ -110,8 +112,8 @@ function PluginCard({ p, onImport }: { p: PluginItem; onImport?: () => void }) {
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
         {p.group_label && <Pill>{p.group_label}</Pill>}
         {!p.group_label && <Pill>{catLabel[p.category] ?? p.category}</Pill>}
-        {(p.ports ?? []).filter((x) => !x.local).slice(0, 3).map((x) => <Pill key={x.port + x.proto} tone={x.wan_open ? 'amber' : 'blue'}>{x.port}/{x.proto}{x.wan_open ? ' 外网可访问' : ''}</Pill>)}
-        {(p.ports ?? []).filter((x) => !x.local).length > 3 && <Pill>另 {(p.ports ?? []).filter((x) => !x.local).length - 3} 个端口</Pill>}
+        {ports.slice(0, 3).map((x) => <Pill key={x.port + x.proto} tone={x.wan_open ? 'amber' : 'blue'}>{x.port}/{x.proto}{x.wan_open ? ' 外网可访问' : ''}</Pill>)}
+        {ports.length > 3 && <Pill>另 {ports.length - 3} 个端口</Pill>}
         {p.covered && <Pill tone="green">Wharf 已自带</Pill>}
         {!!p.warnings?.length && <Pill tone="amber">{p.warnings.length} 个提醒</Pill>}
         {p.by_wharf && <Pill>经 Wharf 安装</Pill>}

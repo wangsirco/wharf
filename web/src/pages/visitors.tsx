@@ -47,7 +47,7 @@ export default function Visitors() {
 
   return (
     <>
-      <PageHeader title="访问记录" desc="每次打开面板都会记录：访问时间、访问者本机时间与时区、IP、ASN、运营商。浏览器时区与 IP 所在时区不一致，或 ip.sb 看到的出口 IP 与服务器不同时，标记为疑似代理。被访问控制拒绝的访问也会记录。" />
+      <PageHeader title="访问记录" desc="每次打开面板都会记录（同一个人、同一个浏览器半小时内算一次）：访问时间、访问者本机时间与时区、IP、ASN、运营商。浏览器时区与 IP 所在时区不一致，或 ip.sb 看到的出口 IP 与服务器不同时，标记为疑似代理。被访问控制拒绝的访问也会记录。" />
       {!geoReady && <div className="mb-4 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm">IP 离线库尚未下载，ASN / 运营商 / 位置暂时为空。可在「系统设置」中手动更新。</div>}
       <Section title="访问列表" action={
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -113,7 +113,7 @@ export default function Visitors() {
               return (
                 <div className="grid gap-2">
                   <h3 className="flex items-center gap-2 text-sm font-semibold">ip.sb 看到的出口
-                    {sel.ipsb_match === 'diff' ? <Pill tone="red">与服务器看到的 IP 不同</Pill> : <Pill tone="green">与服务器一致</Pill>}
+                    {sel.ipsb_match === 'diff' ? <Pill tone="red">与家里的公网 IP 不同</Pill> : sel.ipsb_match === 'lan' ? <Pill tone="green">在家里，出口就是家里的宽带</Pill> : <Pill tone="green">与服务器一致</Pill>}
                   </h3>
                   <dl className="grid grid-cols-[8rem_1fr] gap-y-2 rounded-lg border p-3 text-sm">
                     <dt className="text-muted-foreground">IP</dt><dd className="font-mono">{sb.ip}</dd>

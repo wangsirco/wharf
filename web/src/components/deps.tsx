@@ -120,7 +120,7 @@ export function DepsPanel({ compact }: { compact?: boolean }) {
           <span className="text-xs text-muted-foreground">通过 opkg 从官方软件源安装，需要路由器能上网，约 1 分钟</span>
         </div>
       )}
-      {job && (job.running || (job.log?.length && Date.now() / 1000 - (job.ended ?? 0) < 600)) && (
+      {job && (job.running || (!!job.log?.length && Date.now() / 1000 - (job.ended ?? 0) < 600)) && (
         <pre className="max-h-48 overflow-auto rounded-lg bg-muted/60 p-2.5 font-mono text-[11px] leading-relaxed text-muted-foreground">{(job.log ?? []).join('\n') || '准备中…'}</pre>
       )}
       <p className="flex gap-1.5 text-[11px] text-muted-foreground">

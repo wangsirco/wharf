@@ -13,6 +13,7 @@ import { Field } from '@/components/common'
 import { BrandMark } from '@/components/brand-mark'
 import { DepsPanel } from '@/components/deps'
 import { LoginModeStep } from '@/components/login-mode'
+import { PasswordChange } from '@/components/password-change'
 import { LanNameStep, type AccessInfo } from '@/components/access-address'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -32,6 +33,8 @@ export function Welcome() {
   const [reach, setReach] = useState<Reach>('home')
   const [lanOn, setLanOn] = useState(true)
   const [lanKey, setLanKey] = useState(0)
+  const [askPw, setAskPw] = useState(false) // fixed when the tour opens, so the steps don't shift once it is changed
+  const [pwDone, setPwDone] = useState(false)
 
   useEffect(() => { if (user && !onboarded) setOpen(true) }, [user, onboarded])
   useEffect(() => {
@@ -40,8 +43,10 @@ export function Welcome() {
     return () => window.removeEventListener('owp:welcome', reopen)
   }, [])
   useEffect(() => {
-    if (open) { setMe(user?.display_name ?? ''); setPanel({ name: brand.name, subtitle: brand.subtitle }) }
-  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (open) { setMe(user?.display_name ?? ''); setPanel({ name: brand.name, subtitle: brand.subtitle }); setAskPw(isSuper && !!brand.first_run) }
+  }, [open])
+  // the panel's public config may arrive after the tour opened; add the step then, never drop it while open
+  useEffect(() => { if (open && step === 0 && isSuper && brand.first_run) setAskPw(true) }, [open, step, isSuper, brand.first_run]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!user) return null
 
@@ -99,6 +104,18 @@ export function Welcome() {
         </div>
       ),
     },
+    ...(askPw ? [{
+      title: '先换一个你自己的密码',
+      body: pwDone ? (
+        <div className="flex items-center gap-2 rounded-lg border bg-success/5 px-3 py-3 text-sm"><Check className="size-4 text-success" />密码已经换好了。以后用新密码登录。</div>
+      ) : (
+        <div className="grid gap-3">
+          <p className="text-sm text-muted-foreground">现在用的是安装时随机生成的密码，它也显示在路由器的 LuCI 页面上，能进 LuCI 的人都看得到。换成只有你知道的密码更安全。</p>
+          <PasswordChange initial compact onDone={() => { setPwDone(true); setStep((s) => s + 1) }} />
+          <p className="text-xs text-muted-foreground">不想现在换，可以点「下一步」，以后在右上角「账号安全」里改。</p>
+        </div>
+      ),
+    }] : []),
     {
       title: '怎么称呼你？',
       body: (
@@ -181,7 +198,9 @@ export function Welcome() {
           </div>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">你能使用的功能都在左侧菜单里。看不到的功能，可以找超级管理员开通。按 ⌘K / Ctrl+K 可以随时搜索设备和页面。</p>
+        <p className="text-sm text-muted-foreground">{matchMedia('(min-width: 1024px)').matches
+          ? '你能使用的功能都在左侧菜单里。看不到的功能，可以找超级管理员开通。按 ⌘K / Ctrl+K 可以随时搜索设备和页面。'
+          : '你能使用的功能都在左上角的菜单（☰）里，常用的在屏幕底部。看不到的功能，可以找超级管理员开通。点顶上的放大镜可以搜索设备和页面。'}</p>
       ),
     },
   ]

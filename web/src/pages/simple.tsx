@@ -65,7 +65,7 @@ function DeviceMix({ devices }: { devices: Device[] }) {
           ))}
         </div>
       </div>
-      <Donut data={data} format={(v) => `${v} 台`} centerLabel="台设备" />
+      <Donut data={data} format={(v) => `${v} 台`} centerLabel="设备" />
     </div>
   )
 }

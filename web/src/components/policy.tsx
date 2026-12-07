@@ -22,14 +22,17 @@ export function policyLabel(p?: DevicePolicy | null) {
   if (p.mode === 'blacklist') return '黑名单'
   if (p.mode === 'whitelist') return '白名单'
   if (p.schedules.length) return '已设定时'
-  return '已设管控'
+  if (p.force_dns) return '强制路由器 DNS'
+  if (p.router_ports?.length || p.block_router) return '禁止访问路由器'
+  return '没有生效的规则'
 }
 
 // customTarget turns what was typed ("https://example.com/x", "203.0.113.0/24") into a target.
 export function customTarget(v: string) {
   v = v.trim()
   if (!v) return ''
-  return /^[\d./]+$/.test(v) ? `ip:${v}` : `domain:${v.replace(/^https?:\/\//, '').split('/')[0].toLowerCase()}`
+  // a domain already covers its subdomains, so "*.example.com", "www.example.com" and a pasted URL become example.com
+  return /^[\d./]+$/.test(v) ? `ip:${v}` : `domain:${v.replace(/^https?:\/\//, '').split(/[/?#]/)[0].split(':')[0].replace(/^(\*\.|\.)+/, '').toLowerCase().replace(/^www\.(?=[^.]+\.[^.]+)/, '')}`
 }
 
 // TargetPicker: the chips of a list plus adding by service (rule library) or by name / IP.

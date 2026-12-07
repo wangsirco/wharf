@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { tocId } from '@/components/page-toc'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Search, ShieldAlert, ShieldCheck } from 'lucide-react'
@@ -58,8 +59,8 @@ export default function DNS() {
       <>
         <PageHeader title="NextDNS 统计" />
         <div className="rounded-xl border bg-card p-6 text-sm">
-          <p>尚未连接 NextDNS。{data.error}</p>
-          {isSuper ? <p className="mt-2"><Link to="/settings" className="text-primary underline">前往「系统设置 → NextDNS」</Link>填写 API Key。</p> : <p className="mt-2 text-muted-foreground">请联系超级管理员配置。</p>}
+          <p>{data.error && !/API Key/.test(data.error) ? `连不上 NextDNS：${data.error}` : '还没有连接 NextDNS。'}</p>
+          {isSuper ? <p className="mt-2">在 <Link to={'/settings?tab=data#' + tocId('NextDNS')} className="text-primary underline">系统设置 → 数据源 → NextDNS</Link> 填写 API Key（NextDNS 后台 → Account → API）。</p> : <p className="mt-2 text-muted-foreground">请联系超级管理员配置。</p>}
           <p className="mt-2 text-muted-foreground">未连接时，各设备的 DNS 请求仍会通过路由器本地的 dnsmasq 日志统计（见设备详情 → 设备画像）。</p>
         </div>
       </>

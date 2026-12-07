@@ -13,7 +13,7 @@ export interface PublicCheck {
   next_hop?: string; next_hop_kind?: 'public' | 'cgnat' | 'private' | 'unknown'; hops?: string[]
   ipv6?: string; ipv6_external?: string
   ddns: { id: number; domain: string; rtype: string; enabled: boolean; last_ip: string; last_err?: string; points_here: boolean }[] | null
-  ddns_visible: boolean; checked: number
+  ddns_visible: boolean; checked: number; country?: string
 }
 
 const SRC: Record<string, string> = { ddnspod: 'DNSPod', ipsb: 'IP.SB', ipify: 'ipify', icanhazip: 'icanhazip', cloudflare: 'Cloudflare' }
@@ -59,7 +59,7 @@ function Advice({ c }: { c: PublicCheck }) {
         </span>,
       )
     }
-    items.push(<>国内家宽一般封了 80 / 443 和部分常见端口，对外服务换个高位端口更稳。</>)
+    if (c.country === 'CN') items.push(<>国内家宽一般封了 80 / 443 和部分常见端口，对外服务换个高位端口更稳。</>)
   } else if (c.verdict !== 'none') {
     if (c.verdict === 'modem' && c.next_hop_kind !== 'private') {
       items.push(<>让光猫改成<b>桥接</b>，由路由器自己拨号，公网 IP 就到路由器上了（需要宽带账号密码，可问运营商）。</>)

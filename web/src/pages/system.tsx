@@ -173,7 +173,7 @@ function Logs() {
       <div ref={box} className="max-h-[420px] overflow-auto px-4 py-2 font-mono text-[11px] leading-5">
         {!data ? <Empty>加载中…</Empty> : !data.length ? <Empty>没有匹配的日志</Empty> : data.map((l, i) => (
           <div key={i} className={cn('break-all', tone(l.level))}>
-            {l.ts && <span className="mr-2 text-muted-foreground">{l.ts.replace(/^\w{3}\s+\d+ /, '')}</span>}
+            {l.ts && <span className="mr-2 text-muted-foreground">{logTime(l.ts)}</span>}
             {l.proc && <span className="mr-1 text-primary">{l.proc}:</span>}{l.msg}
           </div>
         ))}
@@ -263,4 +263,14 @@ function Backup() {
       {dialog}
     </Section>
   )
+}
+
+// logTime: "Dec  8 05:49:38 2026" → "05:49:38" today, "12-07 05:49:38" on other days
+const MON: Record<string, number> = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 }
+function logTime(ts: string) {
+  const m = /^(\w{3})\s+(\d+) ([\d:]+)/.exec(ts)
+  if (!m) return ts
+  const now = new Date()
+  const mon = MON[m[1]] ?? 0, day = Number(m[2])
+  return mon === now.getMonth() + 1 && day === now.getDate() ? m[3] : `${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')} ${m[3]}`
 }
