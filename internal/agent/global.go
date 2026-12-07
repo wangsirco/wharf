@@ -587,6 +587,10 @@ func (rt *globalRT) stop() {
 			_ = cmd.Process.Kill()
 		}
 	}
+	if cmd != nil {
+		_ = os.Remove(bypassConf)
+		_ = os.Remove(bypassPID)
+	}
 }
 
 // scan refreshes who asks other DNS servers (kept for an hour, at most maxOffenders).
