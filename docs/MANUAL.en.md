@@ -656,6 +656,21 @@ The overview starts by saying whether things are fine: "一切正常 · 23 devic
 
 Pairing with Berth starts with *same LAN* (both use LAN names) or *public* (both use public names); switch later without pairing again. The link uses that pair only and says which name and which step fails. *Open Berth* picks Berth's LAN or public name from where the panel was opened, asking (with "remember for this device") when unsure. The new scope *statistics* lets Berth's overview show Wharf's devices, traffic, visitors and DNS figures (read only).
 
+### 6.31 Whole-home blocking and asking before leaving
+
+**Whole-home blocking** (top of "Device control", or "全家拦截" in the menu): sites that no device of the home can open, for example a game platform.
+
+- **The list**: services (rule library), domains or IPs, as in a device's blocklist. A domain includes all its subdomains.
+- **Blocked in the router's DNS**: dnsmasq answers `0.0.0.0` for the listed names, so browsers fail at once. Only those names are affected, not other sites on the same CDN. When the list changes, dnsmasq restarts once, so the home cannot look up names for about a second; open connections stay. If dnsmasq does not start with the new list, the old one comes back. IPs and ranges go through the firewall.
+- **Exempt devices** are not affected by the list. Their DNS queries are sent to a separate DNS entrance run by Wharf (port 5354 on the router), with the same upstreams and local names as the home's DNS but without the list. While that entrance is not running, the redirect is removed: exempt devices are blocked like everyone else for that time, never left without DNS. Their own lists, cut-offs and schedules still apply.
+- **Devices not using the router's DNS** (set to, say, 1.1.1.1 or an acceleration / unblocking DNS) get around the list. The page lists those seen in the last hour; each can be sent to the router, and none is by default. Once sent, the DNS set on the device no longer works and DoT (port 853) is refused; Android phones with "Private DNS" set to a provider stop resolving until it is set back to "Automatic". Apps using DoH may still get around.
+- **The main switch** pauses the list and keeps it and the exemptions.
+- **Permissions**: the list affects everyone, so it takes both `access.manage` and `network.manage`. The panel's own names and the online checks of phones and computers cannot be listed. Changes are audited and can be undone.
+
+**Which devices a list affects**: Device → "Access control" starts with "Who should not reach a site? This device / the whole home", and the list there says it is for this device only. While the whole-home list is on, the page says whether it also blocks this device, and names any allow-listed site the whole-home list still blocks.
+
+**Unsaved changes**: on access control, whole-home blocking, settings, panel access control, scheduled reboot, DNS settings, firewall defaults and plugin settings, a bar stays at the bottom of the screen while there are changes. Leaving — another page, the browser's back button, another tab of the device page — first asks: save and leave, keep editing, or leave without saving. A name typed in the box but not yet added counts as a change and is saved with the rest.
+
 ---
 
 ## 7. Multiple admins and permissions
