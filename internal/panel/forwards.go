@@ -223,7 +223,8 @@ func (a *App) handleForwards(w http.ResponseWriter, r *http.Request) {
 			used++
 		}
 	}
-	writeJSON(w, 200, map[string]any{"items": out, "quota": quota, "used": used})
+	_, routerIP := a.lanInfo()
+	writeJSON(w, 200, map[string]any{"items": out, "quota": quota, "used": used, "router_ip": routerIP})
 }
 
 func (a *App) userNames() map[int64]string {

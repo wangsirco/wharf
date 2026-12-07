@@ -19,14 +19,17 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
-interface ListResp { items: Forward[]; quota: number; used: number }
+interface ListResp { items: Forward[]; quota: number; used: number; router_ip?: string }
 
 const protoLabel = (p: string) => (p === 'tcp udp' ? 'TCP+UDP' : p.toUpperCase())
 
 // services that get scanned and brute-forced as soon as they face the internet
+// the router's own admin pages (LuCI and friends)
+const ROUTER_ADMIN = new Set(['80', '443', '8080', '8443', '9090'])
+
 const RISKY: Record<string, string> = { '22': 'SSH ', '23': 'Telnet ', '21': 'FTP ', '3389': '远程桌面', '5900': 'VNC ', '445': 'SMB 共享', '139': 'SMB 共享', '8006': 'PVE 后台', '3306': 'MySQL ', '5432': 'PostgreSQL ', '6379': 'Redis ' }
 
-function SourceCell({ f, regions }: { f: Forward; regions?: RegionInfo[] | null }) {
+function SourceCell({ f, regions, routerIP }: { f: Forward; regions?: RegionInfo[] | null; routerIP?: string }) {
   if (f.mode === 'restrict') {
     const items = [...f.regions.map((r) => regionLabel(r, regions)), ...f.allow]
     return (
@@ -36,7 +39,7 @@ function SourceCell({ f, regions }: { f: Forward; regions?: RegionInfo[] | null 
       </span>
     )
   }
-  const risk = RISKY[f.lan_port]
+  const risk = routerIP && f.lan_ip === routerIP && ROUTER_ADMIN.has(f.lan_port) ? '路由器管理页' : RISKY[f.lan_port]
   return (
     <span className="flex flex-wrap items-center gap-1">
       <Pill tone="amber"><Globe2 className="size-3" />所有人</Pill>
@@ -120,7 +123,7 @@ export default function Forwards() {
                 <TableCell className="whitespace-nowrap pr-4 font-mono text-xs sm:pr-2">{f.wan && <span className="text-muted-foreground">{f.wan}:</span>}{f.wan_port}<span className="ml-1 text-muted-foreground">{protoLabel(f.proto)}</span></TableCell>
                 <TableCell className="hidden w-6 px-0 sm:table-cell"><ArrowRight className="size-3.5 text-muted-foreground" /></TableCell>
                 <TableCell className="hidden whitespace-nowrap font-mono text-xs sm:table-cell">{f.kind === 'proxy' ? `路由器:${f.lan_port}` : `${f.lan_ip}:${f.lan_port}`}</TableCell>
-                <TableCell className="hidden md:table-cell">{f.kind === 'proxy' ? <span className="text-xs text-muted-foreground">由代理用户密钥认证</span> : <SourceCell f={f} regions={regions} />}</TableCell>
+                <TableCell className="hidden md:table-cell">{f.kind === 'proxy' ? <span className="text-xs text-muted-foreground">由代理用户密钥认证</span> : <SourceCell f={f} regions={regions} routerIP={data?.router_ip} />}</TableCell>
                 <TableCell className="whitespace-nowrap py-1"><UsageCell u={usage?.[f.id]} onOpen={() => setStats(f)} /></TableCell>
                 <TableCell className="hidden pr-4 text-muted-foreground lg:table-cell">{f.owner_name || (f.managed ? '—' : '路由器原有')}</TableCell>
               </TableRow>
