@@ -1,6 +1,6 @@
 # Changelog · 更新日志
 
-## Unreleased · 未发布
+## 0.26.0 — Whole-home blocking, ask before leaving · 全家拦截、离开前提醒
 
 - Whole-home blocking: one list for every device, refused in the router's DNS (no collateral on shared CDNs), with exempt devices served by a separate DNS entrance (watched; its redirect is removed while it is down), IP ranges through the firewall, and devices that ask other DNS servers listed so each can be sent to the router · 全家拦截：在路由器 DNS 上拦，可设例外设备，列出没走路由器 DNS 的设备并可逐台转给路由器
 - Access control asks "this device or the whole home?" and says which list applies to the device · 访问控制里先问「只这台设备 / 全家」，并说明这台设备受不受全家拦截影响
