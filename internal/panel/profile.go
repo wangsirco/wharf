@@ -586,7 +586,7 @@ func profileSummary(cats, svcs, countries []*agg, total int64, reqByHour [24]int
 			night += reqByHour[h]
 		}
 		out = append(out, fmt.Sprintf("最活跃的时段是 %02d:00–%02d:00", peak, (peak+1)%24))
-		if float64(night)/float64(sum) > 0.25 {
+		if night >= 30 && float64(night)/float64(sum) > 0.25 { // a handful of lookups is no "activity"
 			out = append(out, "凌晨（0–6 点）仍有大量网络活动，可能是自动任务或后台同步")
 		}
 	}

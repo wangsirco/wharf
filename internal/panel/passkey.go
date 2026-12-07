@@ -145,7 +145,7 @@ func (a *App) handlePasskeys(w http.ResponseWriter, r *http.Request) {
 	}
 	_, here, err := a.rpFor(r)
 	_, port, _ := net.SplitHostPort(a.cfg.Listen)
-	writeJSON(w, 200, map[string]any{"passkeys": list, "here": here, "usable": err == nil, "hosts": a.passkeyHosts(), "port": port})
+	writeJSON(w, 200, map[string]any{"passkeys": list, "here": here, "usable": err == nil, "hosts": a.passkeyHosts(), "port": port, "links": a.passkeyLinks()})
 }
 
 // POST /api/me/passkeys/begin {name}

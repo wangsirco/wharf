@@ -266,6 +266,21 @@ func (a *App) logBlocked(r *http.Request, ip string, res accessResult) {
 		truncate(r.UserAgent(), 300), truncate(r.URL.Path, 200), res.reason, res.mac)
 }
 
+// logLoginFail: a wrong password goes into the visitor list (rate-limited per address like
+// blocked visits), so the admin can see someone trying passwords.
+func (a *App) logLoginFail(r *http.Request, ip, username, why string) {
+	key := "pw:" + ip
+	if a.blockedLog == nil || a.geo == nil || a.blockedLog.blocked(key) {
+		return
+	}
+	a.blockedLog.record(key)
+	g := a.geo.Lookup(ip)
+	_, _ = a.db.Exec(`INSERT INTO visitors(ts, username, ip, asn, as_org, country, region, city, ip_tz, tz_match, user_agent, path, blocked, reason, mac)
+		VALUES(?,?,?,?,?,?,?,?,?,'unknown',?,'/login',1,?,?)`,
+		time.Now().Unix(), truncate(username, 64), ip, g.ASN, g.ASOrg, g.Country, g.Region, g.City, g.TZ,
+		truncate(r.UserAgent(), 300), why, a.lanMAC(ip))
+}
+
 // ---- settings validation for access.* ----
 
 func validAccessSetting(key, value string) (bool, error) {

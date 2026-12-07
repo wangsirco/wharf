@@ -72,6 +72,26 @@ func (a *App) publicURL() string {
 	return ""
 }
 
+// nameURL: where the panel opens under one of its own names (port only where one is needed).
+func (a *App) nameURL(host string) string {
+	if host == a.localPanelName() {
+		return a.lanURL()
+	}
+	if slices.Contains(a.tunnelPanelNames(), host) || slices.Contains(a.proxiedNames(), host) || a.setting("panel.via_443") == "1" {
+		return "https://" + host
+	}
+	return withPort(host, a.panelPort())
+}
+
+// passkeyLinks: every name passkeys work on, with the address to open it at.
+func (a *App) passkeyLinks() []map[string]string {
+	out := []map[string]string{}
+	for _, h := range a.passkeyHosts() {
+		out = append(out, map[string]string{"host": h, "url": a.nameURL(h)})
+	}
+	return out
+}
+
 func (a *App) fallbackURL() string {
 	_, ip := a.lanInfo()
 	if ip == "" {

@@ -55,6 +55,7 @@ type pubCheck struct {
 	DDNS     []pubDDNS `json:"ddns"`
 	DDNSOK   bool      `json:"ddns_visible"` // false: the caller can't see DDNS (not a super admin)
 	Checked  int64     `json:"checked"`
+	Country  string    `json:"country,omitempty"` // where the public address is (ISO code), for advice that depends on it
 }
 
 var pubChecks = struct {
@@ -87,6 +88,9 @@ func (a *App) handleNetPublic(w http.ResponseWriter, r *http.Request) {
 		pubChecks.Unlock()
 	}
 	out := *c
+	if ip := firstNonEmpty(out.External, out.WANIP); ip != "" && a.geo != nil && a.geo.Ready() {
+		out.Country = a.geo.LookupFast(ip).Country
+	}
 	u := currentUser(r)
 	out.DDNS = nil
 	if u != nil && u.Role == RoleSuper {

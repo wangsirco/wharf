@@ -374,6 +374,7 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 	ip := a.clientIP(r)
 	keys := []string{"ip:" + ip, "user:" + strings.ToLower(req.Username)}
 	if a.limiter.blocked(keys...) {
+		a.logLoginFail(r, ip, req.Username, "登录被暂停：密码错误次数过多")
 		jsonErr(w, 429, "失败次数过多，请 15 分钟后再试")
 		return
 	}
@@ -384,6 +385,7 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 	u, err := a.checkPassword(req.Username, req.Password)
 	if err != nil {
 		a.limiter.record(keys...)
+		a.logLoginFail(r, ip, req.Username, "登录失败：用户名或密码错误")
 		jsonErr(w, 401, err.Error())
 		return
 	}
@@ -488,8 +490,14 @@ func (a *App) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		_ = os.Remove(a.cfg.Path("initial_password"))
 	}
 	a.audit(actor{user: u, ip: a.clientIP(r)}, "user.password.self", "user", strconv.FormatInt(u.ID, 10), "修改自己的密码", nil, nil, false)
-	a.destroySession(w, r)
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	// every other sign-in ends (setPassword); this browser stays signed in with a new session
+	csrf, err := a.createSession(w, r, u)
+	if err != nil {
+		a.destroySession(w, r)
+		writeJSON(w, 200, map[string]any{"ok": true, "relogin": true})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "csrf": csrf})
 }
 
 func (a *App) handleMeta(w http.ResponseWriter, r *http.Request) {
@@ -874,7 +882,10 @@ func (a *App) handlePublicConfig(w http.ResponseWriter, r *http.Request) {
 		out["cert"] = map[string]string{"name": a.CA.CAName(), "sha256": a.CA.CAFingerprint()}
 	}
 	_, port, _ := net.SplitHostPort(a.cfg.Listen)
-	out["passkey"] = map[string]any{"hosts": a.passkeyHosts(), "port": port} // names passkeys work on
+	out["passkey"] = map[string]any{"hosts": a.passkeyHosts(), "port": port, "links": a.passkeyLinks()} // names passkeys work on
+	if _, err := os.Stat(a.cfg.Path("initial_password")); err == nil {
+		out["first_run"] = true // the super admin still has the generated password: say where it is
+	}
 	writeJSON(w, 200, out)
 }
 

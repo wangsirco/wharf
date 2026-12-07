@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // Device fingerprints collected by the agent (agent/identity.go): DHCP option lists,
@@ -149,7 +150,7 @@ func classifyFP(f deviceFP, random bool) (c fpClass) {
 	if t, os, pretty := appleModel(f.Model); t != "" {
 		set(t, os, "mdns")
 		c.model, c.maker = pretty, "Apple"
-	} else if f.Model != "" && !strings.HasSuffix(f.Model, "AP") { // "J517AP" is an Apple board id, not a model
+	} else if plausibleModel(f.Model) && !strings.HasSuffix(f.Model, "AP") { // "J517AP" is an Apple board id, not a model
 		c.model = f.Model
 	}
 	text := strings.ToLower(strings.Join([]string{local, f.Friendly, f.Model}, " "))
@@ -212,4 +213,13 @@ func classifyFP(f deviceFP, random bool) (c fpClass) {
 		set("物联网", "", "dhcp")
 	}
 	return c
+}
+
+// plausibleModel: a model name has letters; some devices put flags such as "0,1,2" in the field.
+func plausibleModel(m string) bool {
+	m = strings.TrimSpace(m)
+	if len(m) < 2 {
+		return false
+	}
+	return strings.IndexFunc(m, unicode.IsLetter) >= 0
 }

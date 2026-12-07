@@ -104,7 +104,13 @@ func (a *App) handleEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	metas := a.deviceMetas()
 	nameOf := func(mac, fallback string) string {
-		return firstNonEmpty(metas[mac].Alias, names[mac], fallback, mac)
+		if n := firstNonEmpty(metas[mac].Alias, names[mac], fallback); n != "" && n != mac {
+			return n
+		}
+		if ip, ok := strings.CutPrefix(mac, "ip:"); ok {
+			return "未知设备 " + ip // seen only by its address
+		}
+		return firstNonEmpty(fallbackName(a.identifyDevice(mac, "", metas[mac].Type)), mac)
 	}
 
 	started, _ := strconv.ParseInt(a.setting("collect.started"), 10, 64)
@@ -114,7 +120,7 @@ func (a *App) handleEvents(w http.ResponseWriter, r *http.Request) {
 			var ts int64
 			if rows.Scan(&mac, &name, &ip, &ts) == nil {
 				evs = append(evs, event{TS: ts, Kind: "new_device", Level: "warn", Title: "新设备接入：" + nameOf(mac, name),
-					Detail: ip + " · " + mac, MAC: mac, Link: "/devices/" + mac})
+					Detail: deviceDetail(ip, mac), MAC: mac, Link: "/devices/" + mac})
 			}
 		}
 		rows.Close()
@@ -207,4 +213,12 @@ func (a *App) handleEvents(w http.ResponseWriter, r *http.Request) {
 		evs = evs[:limit]
 	}
 	writeJSON(w, 200, evs)
+}
+
+// deviceDetail: the second line under a device in the event list.
+func deviceDetail(ip, mac string) string {
+	if strings.HasPrefix(mac, "ip:") {
+		return ip + " · 只知道 IP，路由器没拿到它的 MAC"
+	}
+	return ip + " · " + mac
 }

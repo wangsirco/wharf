@@ -3,6 +3,7 @@ package panel
 import (
 	"encoding/json"
 	"log"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -74,8 +75,16 @@ func (a *App) handleBeacon(w http.ResponseWriter, r *http.Request) {
 		b, _ := json.Marshal(req.IPSB)
 		ipsb = truncate(string(b), 1000)
 		ipsbMatch = "diff"
-		if req.IPSB.IP == ip {
+		switch {
+		case req.IPSB.IP == ip:
 			ipsbMatch = "same"
+		case isPrivateIP(ip) || isCGNAT(ip):
+			// a device at home: the outside sees the home's public address, never the LAN one.
+			// Only a different public address means it goes out through a proxy / VPN.
+			ipsbMatch = "lan"
+			if home := homePublicIPs(); len(home) > 0 && !home[req.IPSB.IP] {
+				ipsbMatch = "diff"
+			}
 		}
 	}
 
@@ -84,10 +93,22 @@ func (a *App) handleBeacon(w http.ResponseWriter, r *http.Request) {
 	if s := a.loadSession(r); s != nil {
 		uid, username = s.user.ID, s.user.Username
 	}
+	// the same person in the same browser keeps one row per half hour instead of one per page
+	ua := truncate(r.UserAgent(), 300)
+	if res, err := a.db.Exec(`UPDATE visitors SET ts=?, path=?, client_time=?, ipsb=?, ipsb_match=?, tz_match=? WHERE id=(
+			SELECT id FROM visitors WHERE ip=? AND user_agent=? AND username=? AND blocked=0 AND ts>? ORDER BY ts DESC LIMIT 1)`,
+		now.Unix(), truncate(req.Path, 200), truncate(req.LocalTime, 64), ipsb, ipsbMatch, match,
+		ip, ua, username, now.Unix()-1800); err == nil {
+		if n, _ := res.RowsAffected(); n > 0 {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+	}
+
 	_, _ = a.db.Exec(`INSERT INTO visitors(ts, user_id, username, ip, asn, as_org, country, region, city, ip_tz, ip_offset, client_tz, client_offset, client_time, tz_match, user_agent, path, mac, ipsb, ipsb_match)
 		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		now.Unix(), uid, username, ip, g.ASN, g.ASOrg, g.Country, g.Region, g.City, g.TZ, ipOffset,
-		truncate(req.TZ, 64), req.Offset, truncate(req.LocalTime, 64), match, truncate(r.UserAgent(), 300), truncate(req.Path, 200),
+		truncate(req.TZ, 64), req.Offset, truncate(req.LocalTime, 64), match, ua, truncate(req.Path, 200),
 		a.lanMAC(ip), ipsb, ipsbMatch)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -189,4 +210,27 @@ func (a *App) handleVisitors(w http.ResponseWriter, r *http.Request) {
 		out = append(out, v)
 	}
 	writeJSON(w, 200, map[string]any{"items": out, "geo_ready": a.geo.Ready()})
+}
+
+// homePublicIPs: the home's public addresses as the last public-address checks saw them.
+func homePublicIPs() map[string]bool {
+	out := map[string]bool{}
+	pubChecks.Lock()
+	defer pubChecks.Unlock()
+	for _, c := range pubChecks.m {
+		if c == nil {
+			continue
+		}
+		for _, ip := range []string{c.External, c.WANIP} {
+			if ip != "" {
+				out[ip] = true
+			}
+		}
+	}
+	return out
+}
+
+func isCGNAT(s string) bool {
+	ip := net.ParseIP(s).To4()
+	return ip != nil && ip[0] == 100 && ip[1]&0xc0 == 64
 }
