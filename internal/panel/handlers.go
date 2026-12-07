@@ -103,6 +103,7 @@ func (a *App) Routes() http.Handler {
 	m.HandleFunc("GET /api/pve/status", a.super(a.handlePVEStatus))
 	m.HandleFunc("GET /api/policies", a.auth("access.manage", a.handlePolicies))
 	m.HandleFunc("GET /api/devices/{mac}/policy", a.auth("access.manage", a.handleDevicePolicy))
+	m.HandleFunc("GET /api/global-block", a.auth("access.manage", a.handleGlobalBlock))
 	m.HandleFunc("GET /api/traffic/live", a.auth("devices.view", a.handleTrafficLive))
 	m.HandleFunc("GET /api/traffic/overview", a.auth("traffic.view", a.handleTrafficOverview))
 	m.HandleFunc("GET /api/devices/{mac}/traffic", a.auth("traffic.view", a.handleDeviceTraffic))

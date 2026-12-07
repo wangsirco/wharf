@@ -28,6 +28,8 @@ type fakeAgent struct {
 	sets    map[string][]string
 	guarded int
 	plugins []map[string]any
+	// failOwpdev: apply changes to owpdev, then answer like an agent whose dnsmasq refused them
+	failOwpdev bool
 }
 
 func newFakeAgent(t *testing.T) (*fakeAgent, *AgentClient) {
@@ -48,6 +50,12 @@ func (fa *fakeAgent) serve(w http.ResponseWriter, r *http.Request) {
 		var req struct{ Changes []UciChange }
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		res := fa.apply(req.Changes)
+		if fa.failOwpdev && len(req.Changes) > 0 && req.Changes[0].Config == "owpdev" {
+			fa.failOwpdev = false
+			w.WriteHeader(500)
+			out(map[string]any{"error": "DNS 没能按新名单启动，已恢复原来的名单"})
+			return
+		}
 		if r.URL.Path == "/v1/uci/guarded" {
 			fa.guarded++
 			out(map[string]any{"results": res, "pending": map[string]any{"token": "tok", "deadline": 99, "configs": []string{"network"}}})
