@@ -119,6 +119,11 @@ func (d *DNSLog) handle(line string) {
 	if _, err := strconv.Atoi(serial); err != nil {
 		return
 	}
+	// two dnsmasq instances (the home's and the exempt-device entrance, global.go)
+	// write the same log and both number their queries from 1: key by pid too
+	if i := strings.LastIndexByte(head, '['); i >= 0 {
+		serial = strings.TrimSuffix(head[i+1:], "]") + ":" + serial
+	}
 	now := time.Now()
 	d.mu.Lock()
 	defer d.mu.Unlock()

@@ -47,6 +47,14 @@ iptables -w -D FORWARD -j owp_pol 2>/dev/null; iptables -w -F owp_pol 2>/dev/nul
 iptables -w -D INPUT -j owp_polin 2>/dev/null; iptables -w -F owp_polin 2>/dev/null; iptables -w -X owp_polin 2>/dev/null
 iptables -w -t nat -D PREROUTING -j owp_dns 2>/dev/null; iptables -w -t nat -F owp_dns 2>/dev/null; iptables -w -t nat -X owp_dns 2>/dev/null
 for s in $(ipset list -n 2>/dev/null | grep -E "^owp_p[bw]_|^owp_captive$"); do ipset destroy "$s" 2>/dev/null; done
+# whole-home blocking: the dnsmasq list, the exempt devices' DNS entrance, the IP set
+[ -f /var/run/owp-bypass.pid ] && kill "$(cat /var/run/owp-bypass.pid)" 2>/dev/null
+rm -f /var/run/owp-bypass.pid /var/etc/owp-bypass.conf
+ipset destroy owp_gb 2>/dev/null
+if [ -f /tmp/dnsmasq.d/owp-block.conf ]; then
+	rm -f /tmp/dnsmasq.d/owp-block.conf
+	/etc/init.d/dnsmasq restart >/dev/null 2>&1
+fi
 # dnsmasq query log enabled by the agent
 for s in $(uci -q show dhcp | sed -n "s/^dhcp\.\([^.]*\)\.logfacility='\/var\/log\/owp-dns.log'$/\1/p"); do
 	uci -q delete dhcp.$s.logfacility; uci -q delete dhcp.$s.logqueries; uci -q delete dhcp.$s.logdhcp

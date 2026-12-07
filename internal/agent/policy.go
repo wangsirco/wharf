@@ -139,10 +139,14 @@ type Policy struct {
 	suffixes map[string][]string // domain suffix -> ipsets that want its IPs
 	lastSig  string
 	status   map[string]PolicyStatus
+
+	global *globalRT // whole-home blocking (global.go)
+	dnsLog string    // dnsmasq query log, shared with the exempt entrance
 }
 
 func NewPolicy(tr *Traffic) *Policy {
-	p := &Policy{tr: tr, status: map[string]PolicyStatus{}}
+	p := &Policy{tr: tr, status: map[string]PolicyStatus{}, global: newGlobalRT()}
+	p.global.onDown = func() { p.apply(time.Now()) }
 	_, _ = runIn(10*time.Second, "create "+captiveSet+" hash:ip family inet timeout 86400 -exist\n", "ipset", "restore", "-!")
 	return p
 }
@@ -202,8 +206,13 @@ func secList(s Section, k string) []string {
 	return nil
 }
 
-// Reload re-reads the config and rebuilds sets and chains.
-func (p *Policy) Reload(dns *DNSLog) {
+// Reload re-reads the config and rebuilds sets and chains. The error is about
+// whole-home blocking: dnsmasq did not take the new list (the old one is back).
+func (p *Policy) Reload(dns *DNSLog) error {
+	if dns != nil {
+		p.dnsLog = dns.path
+	}
+	gerr := p.global.reload(loadGlobal(), p.tr.router.String(), p.dnsLog)
 	devs := p.load()
 	suffixes := map[string][]string{}
 	for _, d := range devs {
@@ -260,6 +269,8 @@ func (p *Policy) Reload(dns *DNSLog) {
 			}
 		}
 	}
+	p.global.destroySetIfUnused()
+	return gerr
 }
 
 // resolve pre-populates sets by resolving domains through the local resolver.
@@ -335,6 +346,14 @@ func (p *Policy) apply(now time.Time) {
 	var fwd, in, nat []string
 	status := map[string]PolicyStatus{}
 	router := p.tr.router.String()
+	g, bypassUp := p.global.state()
+	exempt := map[string]bool{}
+	if g.Active() && bypassUp {
+		for _, m := range g.Exempt {
+			exempt[m] = true
+		}
+	}
+	perDevForce := map[string]bool{}
 	for _, d := range devs {
 		st := PolicyStatus{MAC: d.MAC, Mode: d.Mode, ForceDNS: d.ForceDNS, Scheduled: len(d.Schedules) > 0}
 		if d.Block {
@@ -363,8 +382,13 @@ func (p *Policy) apply(now time.Time) {
 			reject("")
 		}
 		if d.ForceDNS && (st.Blocked || d.Mode == "blacklist" || d.Mode == "whitelist" || st.Scheduled) {
+			perDevForce[d.MAC] = true
+			to := router + ":53"
+			if exempt[d.MAC] { // exempt from whole-home blocking: its own entrance
+				to = router + ":" + strconv.Itoa(bypassPort)
+			}
 			for _, proto := range []string{"udp", "tcp"} {
-				nat = append(nat, m+" -p "+proto+" --dport 53 -j DNAT --to-destination "+router+":53")
+				nat = append(nat, m+" -p "+proto+" --dport 53 -j DNAT --to-destination "+to)
 				fwd = append(fwd, m+" -p "+proto+" --dport 853 -j REJECT") // DNS over TLS / QUIC
 			}
 		}
@@ -378,6 +402,8 @@ func (p *Policy) apply(now time.Time) {
 		}
 		status[d.MAC] = st
 	}
+	gf, gn := globalRules(g, router, bypassUp, perDevForce)
+	fwd, nat = append(fwd, gf...), append(nat, gn...)
 
 	sig := strings.Join(fwd, "|") + "#" + strings.Join(in, "|") + "#" + strings.Join(nat, "|")
 	p.mu.Lock()
@@ -422,6 +448,8 @@ func (p *Policy) hook() {
 	ensure("nat", "PREROUTING", polDNSChain, "1")
 }
 
+func (p *Policy) GlobalStatus() GlobalStatus { return p.global.status() }
+
 func (p *Policy) Status() map[string]PolicyStatus {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -436,6 +464,8 @@ func (p *Policy) Status() map[string]PolicyStatus {
 func (p *Policy) Run(dns *DNSLog) {
 	p.Reload(dns)
 	for range time.Tick(20 * time.Second) {
+		p.global.tick()
+		p.global.scan(p.tr.lan, p.tr.router)
 		p.apply(time.Now())
 	}
 }

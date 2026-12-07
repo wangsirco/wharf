@@ -150,7 +150,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, c := range req.Changes {
 			if c.Config == "owpdev" && s.Policy != nil {
-				s.Policy.Reload(s.Collector.dns)
+				if err := s.Policy.Reload(s.Collector.dns); err != nil {
+					writeJSON(w, 500, map[string]any{"error": err.Error(), "results": res})
+					return
+				}
 				break
 			}
 		}
@@ -197,6 +200,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else {
 			writeJSON(w, 200, SpeedTest())
 		}
+	case r.Method == "GET" && r.URL.Path == "/v1/policy/global":
+		if s.Policy == nil {
+			writeJSON(w, 503, map[string]string{"error": "policies disabled"})
+			return
+		}
+		writeJSON(w, 200, s.Policy.GlobalStatus())
 	case r.Method == "GET" && r.URL.Path == "/v1/policy/status":
 		if s.Policy == nil {
 			writeJSON(w, 503, map[string]string{"error": "policies disabled"})
