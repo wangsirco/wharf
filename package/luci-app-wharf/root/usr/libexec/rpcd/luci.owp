@@ -38,6 +38,7 @@ call)
 		uci set owp.agent.key_id="$key_id"
 		uci set owp.agent.secret="$secret"
 		uci commit owp
+		chmod 600 /etc/config/owp
 		/etc/init.d/owp restart >/dev/null 2>&1
 		json_init
 		json_add_string key_id "$key_id"

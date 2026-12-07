@@ -22,6 +22,7 @@ export GOARCH GOARM GOMIPS
 OUT=dist/ipk-$ARCH
 rm -rf "$OUT" && mkdir -p "$OUT/data/usr/bin" "$OUT/control"
 cp -R package/luci-app-wharf/root/. "$OUT/data/"
+chmod 600 "$OUT/data/etc/config/owp" # holds the agent key: root only
 CORE_HASH="${CORE_HASH:-$(GOOS= GOARCH= go run ./cmd/wharf-release corehash)}"
 LDFLAGS="-s -w -X github.com/wangsirco/wharf/internal/version.CoreHash=$CORE_HASH"
 [ "$GOARCH" = arm ] && LDFLAGS="$LDFLAGS -X github.com/wangsirco/wharf/internal/agent.goarm=$GOARM"

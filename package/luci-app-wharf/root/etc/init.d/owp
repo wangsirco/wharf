@@ -18,11 +18,14 @@ json_list() {
 }
 
 ensure_key() {
+	# the file holds the agent key, which can do anything to the router: root only
+	chmod 600 /etc/config/owp 2>/dev/null
 	[ -n "$(uci -q get owp.agent.secret)" ] && return
 	eval "$($AGENT genkey)"
 	uci set owp.agent.key_id="$key_id"
 	uci set owp.agent.secret="$secret"
 	uci commit owp
+	chmod 600 /etc/config/owp
 }
 
 # keep a named firewall rule in sync: sync_rule <name> <enabled> <port> [src_ips]
