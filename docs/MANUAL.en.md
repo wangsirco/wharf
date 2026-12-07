@@ -751,6 +751,7 @@ Wharf only changes things when you use the matching feature, and uses standard c
 |---|---|---|---|
 | Port forwards | `/etc/config/firewall` redirects (`owpr_*`) + ipsets (`owps_*`); metadata in `/etc/config/owpfwd` | adding a forward | kept (they are your rules) |
 | Device controls | `/etc/config/owpdev`; iptables chains `owp_pol` / `owp_polin` / `owp_dns`; ipsets `owp_p[bw]_*` | setting a control | chains and ipsets removed |
+| Whole-home blocking | section `owp_global` of `/etc/config/owpdev`; dnsmasq snippet `/tmp/dnsmasq.d/owp-block.conf`; with exempt devices, a second dnsmasq (`/var/etc/owp-bypass.conf`, port 5354); ipset `owp_gb`; rules in the `owp_pol` / `owp_dns` chains | setting the list | snippet, entrance and ipset removed, dnsmasq restarted once |
 | Traffic counters | iptables chain `owp_acct`; ipsets `owp_up` / `owp_dn` | agent start | removed |
 | DNS query log | dnsmasq `logqueries` + `logfacility=/var/log/owp-dns.log` | first agent start | restored |
 | DHCP fingerprints | dnsmasq `logdhcp` (same log file); results in `fingerprints.json` in the data directory | while device recognition is on (default) | restored |

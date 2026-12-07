@@ -760,6 +760,7 @@ Wharf 只在你使用对应功能时才做改动，并尽量使用标准配置�
 |---|---|---|---|
 | 端口转发 | `/etc/config/firewall` 的 redirect（`owpr_*`）+ ipset（`owps_*`）；元数据 `/etc/config/owpfwd` | 新增转发 | 保留（它们是你的规则） |
 | 设备管控 | `/etc/config/owpdev`；iptables 链 `owp_pol` / `owp_polin` / `owp_dns`；ipset `owp_p[bw]_*` | 设置管控 | 链和 ipset 清除 |
+| 全家拦截 | `/etc/config/owpdev` 的 `owp_global` 段；dnsmasq 配置片段 `/tmp/dnsmasq.d/owp-block.conf`；有例外设备时多一个 dnsmasq（`/var/etc/owp-bypass.conf`，端口 5354）；ipset `owp_gb`；规则在 `owp_pol` / `owp_dns` 链里 | 设置全家拦截 | 片段、入口、ipset 清除，dnsmasq 重启一次 |
 | 流量计数 | iptables 链 `owp_acct`；ipset `owp_up` / `owp_dn` | 启动 agent | 清除 |
 | DNS 查询日志 | dnsmasq `logqueries` + `logfacility=/var/log/owp-dns.log` | 启动 agent（首次） | 恢复 |
 | DHCP 指纹 | dnsmasq `logdhcp`（写入同一个日志文件）；结果在数据目录 `fingerprints.json` | 「设备识别」开启时（默认开） | 恢复 |
