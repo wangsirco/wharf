@@ -1,5 +1,13 @@
 # Changelog · 更新日志
 
+## 1.0.0 — Safer from the internet, smoother for everyone · 更安全、更顺手
+
+- Security: the agent key file is root-only (was readable by every user; fixed on upgrade); outside guessing no longer locks the owner out at home; home or loopback addresses claimed through Cloudflare are not believed; open passkey sign-ins capped; return paths with control characters refused; failed sign-ins logged as visits · 安全：密钥文件仅 root 可读、外人无法把你锁在门外、不信伪造的内网来源、登录流程有上限、记录失败登录
+- Whole-home blocking pauses Firefox's automatic DoH and iCloud Private Relay at home so they no longer bypass the list (exempt devices keep them) · 全家拦截让 Firefox 自动 DoH 和 iCloud 专用代理在家里暂停
+- Port forwards opening SSH, remote desktop, databases or the router's admin page to everyone are flagged · 高危端口转发标红
+- First use: where the first password is, a change-password step in the welcome tour, staying signed in after a change · 首次使用：初始密码说明、向导先换密码、改密码不掉线
+- Actions you cannot take are hidden; unknown devices named by fingerprint or IP; switched-off plugins no longer shown running; dockerman no longer claims ttyd; pasted URLs accepted as block targets; LAN visitors compared with the home's public address; many wording and phone-layout fixes · 隐藏无权操作、设备名、插件状态、文案和手机布局等修正
+
 ## 0.26.0 — Whole-home blocking, ask before leaving · 全家拦截、离开前提醒
 
 - Whole-home blocking: one list for every device, refused in the router's DNS (no collateral on shared CDNs), with exempt devices served by a separate DNS entrance (watched; its redirect is removed while it is down), IP ranges through the firewall, and devices that ask other DNS servers listed so each can be sent to the router · 全家拦截：在路由器 DNS 上拦，可设例外设备，列出没走路由器 DNS 的设备并可逐台转给路由器
