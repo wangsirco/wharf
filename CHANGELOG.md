@@ -1,5 +1,9 @@
 # Changelog · 更新日志
 
+## 1.0.1 — Subcategories show up · 细分类别正常显示
+
+- A device's subcategory chart was always empty: the profile computed subcategories but never sent them · 设备详情的「细分类别」一直为空：面板算出了细分却没发给页面，已修复
+
 ## 1.0.0 — Safer from the internet, smoother for everyone · 更安全、更顺手
 
 - Security: the agent key file is root-only (was readable by every user; fixed on upgrade); outside guessing no longer locks the owner out at home; home or loopback addresses claimed through Cloudflare are not believed; open passkey sign-ins capped; return paths with control characters refused; failed sign-ins logged as visits · 安全：密钥文件仅 root 可读、外人无法把你锁在门外、不信伪造的内网来源、登录流程有上限、记录失败登录
