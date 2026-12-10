@@ -448,3 +448,24 @@ Wharf 在以下情况给 Berth 发 `POST /events {"type": "names.changed", "name
 - 账号是「只用 Passkey」或「密码 + Passkey」、而当前名字上没有它的 Passkey 时，密码正确后返回 403，说明 Passkey 在哪个名字上、怎么在这个名字上添加（不再和密码错误一样只说「登录失败」，也不再弹出完成不了的第二步）。
 - 「密码或 Passkey」的账号照常用密码登录；登录后页面顶部提示「<名字> 上还没有你的 Passkey」，可以当场添加。
 - 一次性跳转：`POST /api/me/hop {to, path}` → `{url: "https://<名字>/hop/<t>"}`，60 秒、只能用一次、只能跳到面板自己的名字；`GET /hop/{t}` 在目标名字上建立登录并转到 `path`（例如 `/account?passkey=add`）。
+
+## 11. 配对时对应用户（Wharf 1.0.2 起）
+
+以前配对完两边都没有用户对应，要超级管理员事后手动填，否则两个方向的免登录跳转都会失败（「没有对应的用户」）。现在：
+
+- **配对时带上发起人**：`POST /pair/exchange` 增加可选字段 `berth_user`（在 Berth 里发起配对的用户名）：
+  ```
+  {"code": "...", "token": "berth_wrf_...", "name": "mini", "berth_user": "wang"}
+  → 200 {..., "wharf_user": "root"}
+  ```
+  - Wharf 把 `berth_user` 自动对应到**同意配对的那位超级管理员**，记入审计。手动设过的对应不会被覆盖。
+  - 返回里新增 `wharf_user`：同意配对的 Wharf 用户名。**Berth 请把它对应到发起配对的 Berth 用户**，这样从 Wharf 跳过来时也能直接登录。
+  - 不带 `berth_user` 的旧版 Berth 照常配对，只是不会自动对应。
+  - 用户名不能含空格、`/`、`\`，否则忽略。
+- **Wharf → Berth 跳转带上对应的 Berth 用户**：`POST /sso/ticket` 的请求体增加 `berth_user`（Wharf 一侧「用户对应」里这个账号对应的 Berth 用户名，没有就不带）：
+  ```
+  {"wharf_user": "root", "berth_user": "wang", "return_to": "/", "ref": "", "via": "lan"}
+  ```
+  - **Berth 请优先按 `berth_user` 登录**（请求已经用配对令牌签过名，可信）；没有 `berth_user` 时再按自己记录的 `wharf_user` 对应查找。
+  - 这样用户对应只需要在 Wharf 一处维护，已经配对好的两边不用重新配对：在 Wharf「系统设置 → 集成 → Berth 泊位 → 用户对应」里填一次即可。
+- **Wharf 一侧的提示**：Berth 返回 403、且这个账号在 Wharf 一侧也没有对应时，Wharf 不再原样显示 Berth 的错误，而是告诉用户到「系统设置 → 集成 → Berth 泊位」的「用户对应」里设置（普通管理员则请超级管理员设置）。

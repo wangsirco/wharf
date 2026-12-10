@@ -111,7 +111,7 @@ export function BerthCard() {
         </div>
 
         <div className="grid gap-2">
-          <div className="text-sm font-medium">用户对应 <span className="text-xs font-normal text-muted-foreground">（从 Berth 免登录跳过来时，以哪个 Wharf 账号登录；没有对应的不能跳转）</span></div>
+          <div className="text-sm font-medium">用户对应 <span className="text-xs font-normal text-muted-foreground">（两边互相免登录跳转时，谁对应谁。配对时会自动把发起配对的 Berth 用户对应到同意配对的你；没有对应的账号不能跳转）</span></div>
           {data.users.length > 0 && (
             <div className="grid gap-1">
               {data.users.map((m) => (

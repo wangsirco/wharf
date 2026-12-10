@@ -990,9 +990,10 @@ func (a *App) handleBerthExchange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Code  string `json:"code"`
-		Token string `json:"token"`
-		Name  string `json:"name"`
+		Code      string `json:"code"`
+		Token     string `json:"token"`
+		Name      string `json:"name"`
+		BerthUser string `json:"berth_user"` // who started the pairing on Berth's side (optional)
 	}
 	if readJSON(r, &req) != nil {
 		jsonErr(w, 400, "请求格式错误")
@@ -1046,6 +1047,20 @@ func (a *App) handleBerthExchange(w http.ResponseWriter, r *http.Request) {
 	a.limiter.reset(key)
 	a.audit(actor{user: p.By, ip: p.IP}, "berth.pair", "berth", strconv.FormatInt(id, 10),
 		fmt.Sprintf("与 Berth「%s」（%s）配对，授予：%s", name, p.BerthURL, scopeLabels(p.Scopes)), nil, map[string]any{"url": p.BerthURL, "urls": urls, "cert_fp": p.BerthFP, "scopes": p.Scopes, "targets": p.Targets}, false)
+	// whoever paired can open the other side straight away: the Berth user who started
+	// it is this admin here (an entry set by hand is never replaced)
+	wharfUser := ""
+	if p.By != nil {
+		wharfUser = p.By.Username
+		if bu := clean(req.BerthUser, 64); validBerthUser(bu) {
+			if res, err := a.db.Exec(`INSERT INTO berth_user_map(berth_user, wharf_user_id) VALUES(?,?) ON CONFLICT(berth_user) DO NOTHING`, bu, p.By.ID); err == nil {
+				if n, _ := res.RowsAffected(); n > 0 {
+					a.audit(actor{user: p.By, ip: p.IP}, "berth.user_map", "berth", bu,
+						fmt.Sprintf("配对时自动对应：Berth 用户 %s 对应到 Wharf 用户 %s", bu, p.By.DisplayName), nil, map[string]any{"berth_user": bu, "wharf_user_id": p.By.ID}, false)
+				}
+			}
+		}
+	}
 	go func() { // check the way back while Berth is still finishing its side
 		time.Sleep(2 * time.Second)
 		if l := a.berth(); l != nil {
@@ -1053,7 +1068,7 @@ func (a *App) handleBerthExchange(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 	writeJSON(w, 200, map[string]any{"token": token, "scopes": p.Scopes, "targets": p.Targets, "expires_at": p.Expires,
-		"wharf_name": a.setting("ui.name"), "wharf_url": p.WharfURL, "mode": p.Mode, "names": a.wharfNames()})
+		"wharf_name": a.setting("ui.name"), "wharf_url": p.WharfURL, "mode": p.Mode, "names": a.wharfNames(), "wharf_user": wharfUser})
 }
 
 func scopeLabels(ss []string) string {
@@ -1091,6 +1106,16 @@ func (a *App) berthUserMaps() []berthUserMap {
 		}
 	}
 	return out
+}
+
+// validBerthUser: a plain user name (no spaces or slashes).
+func validBerthUser(s string) bool { return s != "" && !strings.ContainsAny(s, " /\\") }
+
+// berthUserOf: the Berth user mapped to this Wharf account ("" = none; the first by name).
+func (a *App) berthUserOf(uid int64) string {
+	var bu string
+	_ = a.db.QueryRow(`SELECT berth_user FROM berth_user_map WHERE wharf_user_id=? ORDER BY berth_user LIMIT 1`, uid).Scan(&bu)
+	return bu
 }
 
 // GET /api/berth
@@ -1327,7 +1352,7 @@ func (a *App) handleBerthUserMap(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	bu := clean(req.BerthUser, 64)
-	if bu == "" || strings.ContainsAny(bu, " /") {
+	if !validBerthUser(bu) {
 		jsonErr(w, 400, "Berth 用户名无效")
 		return
 	}
@@ -1496,10 +1521,26 @@ func (a *App) handleBerthSSOOut(w http.ResponseWriter, r *http.Request) {
 		Via string `json:"via,omitempty"`
 	}
 	body := map[string]string{"wharf_user": u.Username, "return_to": safeReturn(firstNonEmpty(req.ReturnTo, "/")), "ref": clean(req.Ref, 200)}
+	// the Berth user this account is mapped to here, so Berth need not keep a list of its own
+	mapped := a.berthUserOf(u.ID)
+	if mapped != "" {
+		body["berth_user"] = mapped
+	}
 	if req.Via == "lan" || req.Via == "public" {
 		body["via"] = req.Via
 	}
 	if err := a.berthCall(l, "POST", "/sso/ticket", body, &out); err != nil {
+		var he *berthHTTPError
+		if errors.As(err, &he) && he.Code == 403 && mapped == "" {
+			msg := "你的 Wharf 账号还没有对应 Berth 上的用户，Berth 不知道该用谁登录。"
+			if u.Role == RoleSuper {
+				msg += "请到「系统设置 → 集成 → Berth 泊位」的「用户对应」里，把你对应到 Berth 上的用户名。"
+			} else {
+				msg += "请超级管理员到「系统设置 → 集成 → Berth 泊位」的「用户对应」里，把你对应到 Berth 上的用户名。"
+			}
+			writeJSON(w, 409, map[string]any{"error": msg, "need_map": true})
+			return
+		}
 		jsonErr(w, 502, err.Error())
 		return
 	}
