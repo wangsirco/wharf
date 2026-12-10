@@ -1,5 +1,11 @@
 # Changelog · 更新日志
 
+## 1.0.2 — Berth sign-in after pairing, steadier device list, finer names · Berth 跳转、设备列表、识别更细
+
+- Pairing maps the Berth user to the admin who allowed it; opening Berth sends the mapped user and says where to set one if missing · 配对时自动对应用户，跳转 Berth 带上对应用户（需 Berth 同步支持）
+- Devices sort by name by default instead of reshuffling by live speed; filter by type (phone, computer, TV …) · 设备列表默认按名称排序不再乱跳，可按类型筛选
+- ByteDance named by app (Douyin, Toutiao, Xigua, Feishu, CapCut …); sites behind Cloudflare and other CDNs are no longer called the CDN · 字节跳动按 App 区分；CDN 托管的网站不再算成 CDN 本身
+
 ## 1.0.1 — Subcategories show up · 细分类别正常显示
 
 - A device's subcategory chart was always empty: the profile computed subcategories but never sent them · 设备详情的「细分类别」一直为空：面板算出了细分却没发给页面，已修复
