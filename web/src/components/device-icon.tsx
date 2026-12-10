@@ -6,6 +6,9 @@ const ICONS: Record<string, typeof Smartphone> = {
   智能家电: Refrigerator, '路由/AP': Router, 'NAS/服务器': HardDrive, 虚拟机: Server, 游戏机: Gamepad2, 打印机: Printer, 物联网: Cpu,
 }
 
+// the order types are listed in filters (as the panel's DeviceTypes)
+export const DEVICE_TYPES = [...Object.keys(ICONS).filter((t) => t !== '虚拟机' && t !== '物联网'), '虚拟机', '物联网', '未知']
+
 export function DeviceIcon({ type, online, className }: { type?: string; online?: boolean; className?: string }) {
   const Icon = (type && ICONS[type]) || HelpCircle
   return (

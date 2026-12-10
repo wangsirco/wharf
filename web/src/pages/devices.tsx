@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Ban, Pin, RefreshCw, Search, ShieldCheck } from 'lucide-react'
@@ -12,11 +12,29 @@ import type { Device, DevicePolicy } from '@/lib/types'
 import { ago, bitrate, datetime } from '@/lib/format'
 import { PageHeader } from '@/components/layout'
 import { Dot, Empty, ErrorBox, Field, HalfPanel, Pill, Section, useConfirm, VMTag } from '@/components/common'
-import { DeviceIcon } from '@/components/device-icon'
+import { DEVICE_TYPES, DeviceIcon } from '@/components/device-icon'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+
+type Sort = 'name' | 'ip' | 'speed'
+
+function TypeChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick}
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs transition-colors ${on ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-muted'}`}>
+      {children}
+    </button>
+  )
+}
+
+// useLatest: a ref that always holds the newest value (for timers)
+function useLatest<T>(v: T) {
+  const r = useRef(v)
+  r.current = v
+  return r
+}
 
 const name = (d: Device) => d.static_name || d.hostname || ''
 const ipNum = (ip: string) => ip.split('.').reduce((a, b) => a * 256 + Number(b), 0)
@@ -45,20 +63,52 @@ export default function Devices() {
   const [sp] = useSearchParams()
   const [q, setQ] = useState(sp.get('q') ?? '')
   const [filter, setFilter] = useState('online')
-  const [sort, setSort] = useState<'ip' | 'speed'>('speed')
+  // type and order are remembered, so the list looks the same next time
+  const [type, setType] = useState(sp.get('type') ?? localStorage.getItem('owp.devices.type') ?? '')
+  const [sort, setSort] = useState<Sort>(() => {
+    const v = localStorage.getItem('owp.devices.sort')
+    return v === 'ip' || v === 'speed' ? v : 'name'
+  })
+  useEffect(() => { localStorage.setItem('owp.devices.type', type) }, [type])
+  useEffect(() => { localStorage.setItem('owp.devices.sort', sort) }, [sort])
   const navigate = useNavigate()
   const live = useLive()
   const { confirm, dialog } = useConfirm()
 
-  const rate = (d: Device) => (live[d.mac]?.down ?? 0) + (live[d.mac]?.up ?? 0)
-  const list = useMemo(() => {
-    const s = q.trim().toLowerCase()
+  // "by speed" takes a fresh reading every 15 s, not every 3 s, so rows don't jump while you look
+  const [ranked, setRanked] = useState(live)
+  const haveLive = Object.keys(live).length > 0
+  useEffect(() => {
+    if (sort !== 'speed') return
+    setRanked(live)
+    const t = setInterval(() => setRanked(liveRef.current), 15000)
+    return () => clearInterval(t)
+  }, [sort, haveLive]) // eslint-disable-line react-hooks/exhaustive-deps
+  const liveRef = useLatest(live)
+  const rate = (d: Device) => (ranked[d.mac]?.down ?? 0) + (ranked[d.mac]?.up ?? 0)
+  const byName = (a: Device, b: Device) => {
+    const x = a.name || '', y = b.name || ''
+    if (!x !== !y) return x ? -1 : 1 // unnamed last
+    return x.localeCompare(y, 'zh-CN', { numeric: true }) || ipNum(a.ip) - ipNum(b.ip)
+  }
+  const byState = useMemo(() => {
     return (data ?? [])
       .filter((d) => d.ip)
       .filter((d) => filter === 'all' || (filter === 'online' ? d.online : filter === 'static' ? d.static : filter === 'new' ? d.is_new : filter === 'controlled' ? d.controlled : !d.online))
+  }, [data, filter])
+  // the types present (with counts) under the current state tab
+  const types = useMemo(() => {
+    const n = new Map<string, number>()
+    for (const d of byState) n.set(d.type || '未知', (n.get(d.type || '未知') ?? 0) + 1)
+    return [...n.entries()].sort((a, b) => DEVICE_TYPES.indexOf(a[0]) - DEVICE_TYPES.indexOf(b[0]))
+  }, [byState])
+  const list = useMemo(() => {
+    const s = q.trim().toLowerCase()
+    return byState
+      .filter((d) => !type || (d.type || '未知') === type)
       .filter((d) => !s || [d.ip, d.mac, d.name, d.vendor, d.type, d.os, d.alias].some((v) => (v ?? '').toLowerCase().includes(s)))
-      .sort((a, b) => (sort === 'speed' ? rate(b) - rate(a) || ipNum(a.ip) - ipNum(b.ip) : ipNum(a.ip) - ipNum(b.ip)))
-  }, [data, q, filter, sort, live]) // eslint-disable-line react-hooks/exhaustive-deps
+      .sort((a, b) => (sort === 'speed' ? rate(b) - rate(a) || byName(a, b) : sort === 'ip' ? ipNum(a.ip) - ipNum(b.ip) : byName(a, b)))
+  }, [byState, q, type, sort, ranked]) // eslint-disable-line react-hooks/exhaustive-deps
   const online = data?.filter((d) => d.online && d.ip).length ?? 0
   const newCount = data?.filter((d) => d.is_new).length ?? 0
 
@@ -85,8 +135,8 @@ export default function Devices() {
               <TabsTrigger value="static">静态绑定</TabsTrigger>
             </TabsList>
           </Tabs>
-          <Tabs value={sort} onValueChange={(v) => setSort(v as 'ip' | 'speed')}>
-            <TabsList><TabsTrigger value="speed">按网速</TabsTrigger><TabsTrigger value="ip">按 IP</TabsTrigger></TabsList>
+          <Tabs value={sort} onValueChange={(v) => setSort(v as Sort)}>
+            <TabsList><TabsTrigger value="name">按名称</TabsTrigger><TabsTrigger value="ip">按 IP</TabsTrigger><TabsTrigger value="speed" title="每 15 秒按当时的网速重新排一次">按网速</TabsTrigger></TabsList>
           </Tabs>
           <div className="relative min-w-40 flex-1 sm:flex-none">
             <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -94,6 +144,17 @@ export default function Devices() {
           </div>
         </div>
       }>
+        {types.length > 1 && (
+          <div className="flex flex-wrap gap-1.5 border-b px-4 py-2.5" role="group" aria-label="按设备类型筛选">
+            <TypeChip on={!type} onClick={() => setType('')}>全部类型 <span className="text-muted-foreground">{byState.length}</span></TypeChip>
+            {types.map(([t, n]) => (
+              <TypeChip key={t} on={type === t} onClick={() => setType(type === t ? '' : t)}>
+                <DeviceIcon type={t} className="size-5 bg-transparent [&_svg]:size-3.5" />{t} <span className="text-muted-foreground">{n}</span>
+              </TypeChip>
+            ))}
+            {type && !types.some(([t]) => t === type) && <TypeChip on onClick={() => setType('')}>{type} <span className="text-muted-foreground">0</span></TypeChip>}
+          </div>
+        )}
         <Table>
           <TableHeader>
             <TableRow>
