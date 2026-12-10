@@ -52,6 +52,70 @@ var Extras = []Extra{
 	{"Tuya 涂鸦", "智能家居", "IoT 平台", "涂鸦", []string{"tuyaus.com", "tuyaeu.com", "tuyacn.com", "tuya.com"}},
 	{"三星 SmartThings", "智能家居", "IoT 平台", "Samsung", []string{"smartthings.com"}},
 	{"NextDNS", "系统与更新", "网络服务", "NextDNS", []string{"nextdns.io"}},
+
+	// ByteDance, app by app: upstream puts most of these under one "ByteDance" list (and
+	// Toutiao / Xigua under Douyin). Shared CDNs and APIs (byteimg, bytecdn, snssdk …)
+	// stay "字节跳动 · 多个 App 共用" unless a host name says which app it is.
+	{"字节跳动（多个 App 共用）", "云与 CDN", "多个 App 共用", "字节跳动", []string{"snssdk.com"}},
+	{"抖音", "视频", "短视频", "字节跳动", []string{"douyin.com", "amemv.com", "amemv.cn", "amemv.net", "iesdouyin.com", "iesdouyin.net",
+		"douyincdn.com", "douyinpic.com", "douyinstatic.com", "douyinvod.com", "idouyinvod.com", "idouyinpic.com", "idouyinstatic.com",
+		"douyinact.com", "douyinact.net", "douyinclips.com", "douyinec.com", "douyinvideo.net", "douyinshortvideo.com", "douyinmusicclips.com",
+		"douyinmusicvideo.com", "dymusictape.com", "dymusicvideo.com", "dyshortvideo.com", "dyvideotape.com", "dou.top",
+		"aweme.snssdk.com", "zjcdn.com"}},
+	{"抖音直播", "视频", "直播", "字节跳动", []string{"douyinliving.com", "webcast.amemv.com", "webcast.douyin.com", "live.douyin.com"}},
+	{"抖音商城", "购物", "电商", "字节跳动", []string{"jinritemai.com", "jinritemai-inc.com", "ecombdapi.com", "ecombdimg.com", "ecombdstatic.com",
+		"ecombdvod.com", "ecom-lightapp.com", "temaiapi.com"}},
+	{"抖音火山版", "视频", "短视频", "字节跳动", []string{"huoshan.com", "huoshancdn.com", "huoshanimg.com", "huoshanlive.com", "huoshanstatic.com",
+		"huoshanvideo.cn", "huoshanvideo.net", "huoshanvod.com", "huoshanzhibo.cn", "huoshanzhibo.com", "huoshanzhibo.net", "huoshanxiaoshipin.cn",
+		"huoshanxiaoshipin.net", "ihuoshanimg.com", "ihuoshanvod.com", "hotsoonapp.cn", "hotsoonapp.com", "hotsoonvideo.com", "hotsoonvideo.cn",
+		"hotsoonzb.com", "hotsoonzb.cn", "hotsoon.snssdk.com"}},
+	{"今日头条", "资讯", "新闻", "字节跳动", []string{"toutiao.com", "jinritoutiao.com", "toutiaoapi.com", "toutiaocdn.com", "toutiaocdn.cn",
+		"toutiaocdn.net", "toutiaoimg.com", "toutiaoimg.cn", "toutiaoimg.net", "toutiaostatic.com", "toutiaovod.com", "toutiaocloud.com",
+		"toutiaocloud.cn", "toutiaopage.com", "toutiaowap.com", "toutiaowap.cn", "toutiaojisu.com", "toutiaolite.com", "toutiaohao.com",
+		"toutiaohao.cn", "pstatp.com", "365yg.com", "is.snssdk.com", "ib.snssdk.com", "lf.snssdk.com"}},
+	{"西瓜视频", "视频", "长视频", "字节跳动", []string{"ixigua.com", "ixiguavideo.com", "ixgvideo.com", "bdxiguaimg.com", "bdxiguastatic.com",
+		"bdxiguavod.com", "xiguaapp.com", "xiguaapp.cn", "xiguashipin.cn", "xiguashipin.net", "xiguavideo.cn", "xiguavideo.net"}},
+	{"番茄小说", "资讯", "阅读", "字节跳动", []string{"fqnovel.com", "fqnovelpic.com", "fqnovelstatic.com", "fqnovelvod.com", "fqnovelim.com",
+		"fqnovelop.com", "fqnovel-op.com", "fanqienovel.com", "fanqieopen.com", "fanqiesdk.com", "changdunovel.com", "novelfm.com", "qznovelpic.com"}},
+	{"懂车帝", "出行生活", "汽车", "字节跳动", []string{"dongchedi.com", "dongchediapp.com", "dcarapi.com", "dcarimg.com", "dcarlive.com",
+		"dcarstatic.com", "dcarvod.com", "dcdapp.com"}},
+	{"皮皮虾", "社交", "社区", "字节跳动", []string{"pipix.com"}},
+	{"剪映 / CapCut", "视频", "剪辑", "字节跳动", []string{"jianying.com", "capcut.com", "capcutapi.com", "capcut.cn", "ulikecam.com", "ulikecam.cn",
+		"faceu.com", "faceu.mobi"}},
+	{"即梦", "AI", "绘图与多媒体", "字节跳动", []string{"jimeng.jianying.com", "jimeng.com"}},
+	{"扣子 Coze", "AI", "智能体", "字节跳动", []string{"coze.cn", "coze.com"}},
+	{"飞书", "办公协作", "办公套件", "字节跳动", []string{"feishu.cn", "feishucdn.com", "feishu.net", "larksuite.com", "larksuitecdn.com",
+		"larkoffice.com", "larksuite.cn"}},
+	{"火山引擎", "云与 CDN", "云服务", "字节跳动", []string{"volcengine.com", "volcengine.cn", "volces.com", "volccdn.com", "volcdem.com",
+		"volcsirius.com", "volceapplog.com", "bytepluses.com", "byteplus.com"}},
+	{"巨量引擎 / 穿山甲", "广告追踪", "广告", "字节跳动", []string{"oceanengine.com", "oceanengine.cn", "juliangyinqing.com", "juliangyinqing.cn",
+		"pangle.cn", "pangle.io", "pangolin-sdk-toutiao.com", "pangolin-sdk-toutiao-b.com", "pangolin-sdk-toutiao1.com",
+		"pangolin-dsp-toutiao.com", "pangolin-dsp-toutiao-b.com", "pglstatp-toutiao.com", "pglstatp-toutiao-b.com",
+		"panplayable-toutiao.com", "panplayable-toutiao-b.com", "csjplatform.com", "ad.oceanengine.com"}},
+	{"Cloudflare DNS / WARP", "系统与更新", "网络服务", "Cloudflare", []string{"cloudflare-dns.com", "one.one.one", "cloudflareclient.com",
+		"cloudflarewarp.com", "warp.plus", "1dot1dot1dot1.cloudflare-dns.com"}},
+}
+
+// Hosting: networks that carry other people's websites (CDNs and clouds). Traffic that
+// reaches them without a domain name is a site hosted there, not the company itself
+// (a visit to a shop behind Cloudflare is not "Cloudflare"). Name → shown as "<name> 托管的网站".
+var Hosting = map[uint]string{
+	13335: "Cloudflare", 209242: "Cloudflare", 20940: "Akamai", 16625: "Akamai", 63949: "Akamai", 54113: "Fastly",
+	16509: "AWS", 14618: "AWS", 8987: "AWS", 396982: "Google Cloud", 45090: "腾讯云", 132203: "腾讯云",
+	37963: "阿里云", 45102: "阿里云", 14061: "DigitalOcean", 16276: "OVH", 24940: "Hetzner", 20473: "Vultr", 31898: "Oracle Cloud",
+	396986: "字节跳动",
+}
+
+// OwnIPs: a company's own services on its hosting network, named before Hosting applies.
+var OwnIPs = []struct {
+	Prefix string
+	Result Result
+}{
+	{"1.1.1.0/24", Result{"Cloudflare DNS / WARP", "系统与更新", "网络服务", "Cloudflare", "ip"}},
+	{"1.0.0.0/24", Result{"Cloudflare DNS / WARP", "系统与更新", "网络服务", "Cloudflare", "ip"}},
+	{"162.159.192.0/22", Result{"Cloudflare DNS / WARP", "系统与更新", "网络服务", "Cloudflare", "ip"}},
+	{"2606:4700:4700::/48", Result{"Cloudflare DNS / WARP", "系统与更新", "网络服务", "Cloudflare", "ip"}},
+	{"2606:4700:d0::/44", Result{"Cloudflare DNS / WARP", "系统与更新", "网络服务", "Cloudflare", "ip"}},
 }
 
 // Sub-categories for Catalog entries (by list name); entries not listed use their category.

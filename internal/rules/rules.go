@@ -163,7 +163,40 @@ func Load(gz []byte) (*Compiled, error) {
 	if err := json.NewDecoder(zr).Decode(&c); err != nil {
 		return nil, err
 	}
+	c.overlayExtras()
 	return &c, nil
+}
+
+// overlayExtras applies the hand-maintained services over a rule file, so they win
+// whatever file is loaded (the embedded one, or a newer download built before an
+// entry was added here).
+func (c *Compiled) overlayExtras() {
+	if c.Suffix == nil {
+		c.Suffix = map[string]int{}
+	}
+	for _, x := range Extras {
+		idx := -1
+		for i, s := range c.Services {
+			if s.Name == x.Name && s.Company == x.Company {
+				idx = i
+				c.Services[i] = Service{x.Name, x.Category, x.Sub, x.Company}
+				break
+			}
+		}
+		if idx < 0 {
+			idx = len(c.Services)
+			c.Services = append(c.Services, Service{x.Name, x.Category, x.Sub, x.Company})
+		}
+		for _, d := range x.Domains {
+			c.Suffix[d] = idx
+		}
+	}
+	// what is left of ByteDance's list is shared by its apps
+	for i, s := range c.Services {
+		if s.Name == "字节跳动" && s.Company == "字节跳动" {
+			c.Services[i] = Service{"字节跳动（多个 App 共用）", "云与 CDN", "多个 App 共用", "字节跳动"}
+		}
+	}
 }
 
 //go:embed data/rules.json.gz
@@ -310,12 +343,57 @@ func (m *Matcher) ASN(asn uint) (Result, bool) {
 
 // Identify combines all signals: DNS name first, then IP rules, then ASN, then the
 // AS organisation from the offline geo database.
+var ownNets = func() []struct {
+	p netip.Prefix
+	r Result
+} {
+	var out []struct {
+		p netip.Prefix
+		r Result
+	}
+	for _, o := range OwnIPs {
+		out = append(out, struct {
+			p netip.Prefix
+			r Result
+		}{netip.MustParsePrefix(o.Prefix), o.Result})
+	}
+	return out
+}()
+
+// ownIP: a company's own service on its hosting network (Cloudflare's 1.1.1.1 …).
+func ownIP(ip netip.Addr) (Result, bool) {
+	if !ip.IsValid() {
+		return Result{}, false
+	}
+	ip = ip.Unmap()
+	for _, o := range ownNets {
+		if o.p.Contains(ip) {
+			return o.r, true
+		}
+	}
+	return Result{}, false
+}
+
 func (m *Matcher) Identify(domain string, ip netip.Addr, asn uint, asOrg string) Result {
 	if r, ok := m.Domain(domain); ok {
 		return r
 	}
-	if r, ok := m.IP(ip); ok {
+	if r, ok := ownIP(ip); ok {
 		return r
+	}
+	host, hosting := Hosting[asn]
+	if r, ok := m.IP(ip); ok && !(hosting && r.Category == "云与 CDN") {
+		return r
+	}
+	if hosting { // a site on a CDN or cloud, reached without its name
+		co := host
+		if a, ok := ASNs[asn]; ok {
+			co = a.Company
+		}
+		if host == "字节跳动" {
+			return Result{"字节跳动的服务器", "云与 CDN", "没拿到域名（多为抖音、头条等）", co, "asn"}
+		}
+		return Result{host + " 托管的网站", "云与 CDN", "托管的网站（没拿到域名）", co, "asn"}
 	}
 	if r, ok := m.ASN(asn); ok {
 		return r
