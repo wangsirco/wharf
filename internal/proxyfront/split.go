@@ -22,6 +22,9 @@ type Split struct {
 	Panel string // the panel's PROXY-protocol listener, e.g. 127.0.0.1:20090
 	Other string // where everything else goes, e.g. 127.0.0.1:443
 
+	// Redirect: this one takes plain HTTP (port 80) and sends the panel's names to https
+	Redirect bool
+
 	mu    sync.RWMutex
 	names map[string]bool
 }
@@ -141,6 +144,10 @@ func (s *Split) handle(c net.Conn) {
 	}()
 	f := &front{}
 	_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
+	if s.Redirect {
+		s.handleHTTP(c)
+		return
+	}
 	br := bufio.NewReader(c)
 	first, err := br.Peek(1)
 	if err != nil {

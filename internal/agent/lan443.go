@@ -17,12 +17,65 @@ import (
 // firewall redirect (owp_lan443: LAN → router address, tcp 443 → lan443Port) sends home
 // connections to a splitter that passes the panel's names to the panel and everything
 // else (LuCI by IP, other names) on to uhttpd. Turning it off removes the redirect and
-// 443 is uhttpd's alone again. State: uci owp.lan443 (enabled, list name).
+// 443 is uhttpd's alone again. Port 80 is shared the same way (owp_lan80 → lan80Port), so
+// http://wharf.lan goes to https instead of opening LuCI. State: uci owp.lan443 (enabled, list name).
 
 const (
 	lan443Port    = "20445"
 	lan443Section = "owp_lan443"
+	lan80Port     = "20446"
+	lan80Section  = "owp_lan80"
 )
+
+var lan80 = struct {
+	sync.Mutex
+	split     *proxyfront.Split
+	listening bool
+}{split: &proxyfront.Split{Other: "127.0.0.1:80", Redirect: true}}
+
+// startLAN80 listens for the port-80 side; false when it cannot.
+func startLAN80() bool {
+	lan80.Lock()
+	defer lan80.Unlock()
+	if lan80.listening {
+		return true
+	}
+	ln, err := net.Listen("tcp", ":"+lan80Port)
+	if err != nil {
+		log.Printf("lan80: %v", err)
+		return false
+	}
+	lan80.listening = true
+	go func() {
+		_ = lan80.split.Serve(ln)
+		lan80.Lock()
+		lan80.listening = false
+		lan80.Unlock()
+	}()
+	return true
+}
+
+// lanRedirect is the firewall change that brings one redirect to the wanted state
+// (nil: already right). want is false to remove it.
+func lanRedirect(cur map[string]any, section, name, ip, from, to string, want bool) []Change {
+	exists := cur != nil
+	del := Change{Op: "delete", Config: "firewall", Section: section}
+	if !want {
+		if exists {
+			return []Change{del}
+		}
+		return nil
+	}
+	if exists && secStr(cur, "src_dip") == ip && secStr(cur, "dest_port") == to {
+		return nil
+	}
+	add := Change{Op: "add", Config: "firewall", Type: "redirect", Name: section, Values: map[string]any{"name": name, "src": "lan", "proto": "tcp",
+		"src_dip": ip, "src_dport": from, "dest_port": to, "target": "DNAT"}}
+	if exists {
+		return []Change{del, add}
+	}
+	return []Change{add}
+}
 
 var lan443 = struct {
 	sync.Mutex
@@ -44,6 +97,8 @@ type LAN443Status struct {
 // the names saved last time.
 func StartLAN443() {
 	lan443.split.SetNames(uciGetList("owp", "lan443", "name"))
+	lan80.split.SetNames(uciGetList("owp", "lan443", "name"))
+	startLAN80()
 	lan443.Lock()
 	defer lan443.Unlock()
 	if lan443.listening {
@@ -88,29 +143,36 @@ func uciGetList(config, section, option string) []string {
 	return nil
 }
 
-// WatchLAN443 keeps the splitter up while the redirect sends LAN 443 to it. If it cannot
-// listen, the redirect goes (443 back to uhttpd alone) rather than leaving names dead.
+// WatchLAN443 keeps the splitters up while the redirects send LAN 443 / 80 to them. If one
+// cannot listen, its redirect goes (the port back to uhttpd alone) rather than leaving
+// names, or LuCI, dead.
 func WatchLAN443() {
 	for {
 		time.Sleep(30 * time.Second)
-		lan443.Lock()
-		up := lan443.listening
-		lan443.Unlock()
-		if up || uciGetOption("owp", "lan443", "enabled") != "1" {
+		if uciGetOption("owp", "lan443", "enabled") != "1" {
 			continue
 		}
 		StartLAN443()
 		lan443.Lock()
-		up = lan443.listening
+		up := lan443.listening
 		lan443.Unlock()
 		if !up {
-			if fw, err := uciGetConfig("firewall"); err == nil {
-				if _, ok := fw[lan443Section]; ok {
-					log.Printf("lan443: splitter not listening (%s); removing the redirect", lan443.err)
-					_, _ = Apply([]Change{{Op: "delete", Config: "firewall", Section: lan443Section}})
-				}
-			}
+			dropRedirect(lan443Section)
 		}
+		if !startLAN80() {
+			dropRedirect(lan80Section)
+		}
+	}
+}
+
+func dropRedirect(section string) {
+	fw, err := uciGetConfig("firewall")
+	if err != nil {
+		return
+	}
+	if _, ok := fw[section]; ok {
+		log.Printf("%s: splitter not listening; removing the redirect", section)
+		_, _ = Apply([]Change{{Op: "delete", Config: "firewall", Section: section}})
 	}
 }
 
@@ -154,24 +216,19 @@ func SetLAN443(enabled bool, names []string, lanIP string) (LAN443Status, error)
 		}
 	}
 	lan443.split.SetNames(clean)
+	lan80.split.SetNames(clean)
 	StartLAN443()
+	up80 := startLAN80()
 
 	fw, err := uciGetConfig("firewall")
 	if err != nil {
 		return GetLAN443(), err
 	}
-	cur, ok := fw[lan443Section]
-	want := map[string]any{"name": "Wharf: https://" + firstOr(clean, "wharf.lan"), "src": "lan", "proto": "tcp", "src_dip": ip.String(),
-		"src_dport": "443", "dest_port": lan443Port, "target": "DNAT"}
-	switch {
-	case !enabled && ok:
-		_, err = Apply([]Change{{Op: "delete", Config: "firewall", Section: lan443Section}})
-	case enabled && (!ok || secStr(cur, "src_dip") != ip.String() || secStr(cur, "dest_port") != lan443Port):
-		c := []Change{{Op: "add", Config: "firewall", Type: "redirect", Name: lan443Section, Values: want}}
-		if ok {
-			c = append([]Change{{Op: "delete", Config: "firewall", Section: lan443Section}}, c...)
-		}
-		_, err = Apply(c)
+	host := firstOr(clean, "wharf.lan")
+	changes := lanRedirect(fw[lan443Section], lan443Section, "Wharf: https://"+host, ip.String(), "443", lan443Port, enabled)
+	changes = append(changes, lanRedirect(fw[lan80Section], lan80Section, "Wharf: http://"+host, ip.String(), "80", lan80Port, enabled && up80)...)
+	if len(changes) > 0 {
+		_, err = Apply(changes)
 	}
 	return GetLAN443(), err
 }

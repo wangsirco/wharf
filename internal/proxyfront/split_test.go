@@ -1,9 +1,13 @@
 package proxyfront
 
 import (
+	"bufio"
 	"crypto/tls"
+	"fmt"
 	"io"
 	"net"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -144,5 +148,44 @@ func TestServeSurvivesAcceptErrors(t *testing.T) {
 		}
 		c.Close()
 		ln.Close()
+	}
+}
+
+// http://<panel name> is sent to https; LuCI by IP and other names pass through untouched.
+func TestSplitHTTP(t *testing.T) {
+	back, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer back.Close()
+	go http.Serve(back, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		_, _ = w.Write([]byte("luci " + r.Method + " " + r.Host + r.RequestURI + " " + string(b)))
+	}))
+	s := &Split{Other: back.Addr().String(), Redirect: true}
+	s.SetNames([]string{"wharf.lan", "wharf.example.com"})
+	ln, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer ln.Close()
+	go s.Serve(ln)
+	big := strings.Repeat("x", 100<<10) // larger than what is read to see the Host
+	for _, c := range []struct{ method, host, path, body, loc, want string }{
+		{"GET", "wharf.example.com", "/", "", "https://wharf.example.com/", ""},
+		{"GET", "Wharf.Example.com:80", "/devices?type=a", "", "https://wharf.example.com/devices?type=a", ""},
+		{"GET", "wharf.lan", "//evil.example/x", "", "https://wharf.lan//evil.example/x", ""},
+		{"GET", "192.168.1.1", "/cgi-bin/luci/", "", "", "luci GET 192.168.1.1/cgi-bin/luci/ "},
+		{"POST", "other.lan", "/up", big, "", "luci POST other.lan/up " + big},
+	} {
+		conn, err := net.Dial("tcp", ln.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+		fmt.Fprintf(conn, "%s %s HTTP/1.1\r\nHost: %s\r\nContent-Length: %d\r\n\r\n%s", c.method, c.path, c.host, len(c.body), c.body)
+		res, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		if err != nil {
+			t.Fatalf("%s%s: %v", c.host, c.path, err)
+		}
+		b, _ := io.ReadAll(res.Body)
+		if res.Header.Get("Location") != c.loc || (c.loc != "" && res.StatusCode != 307) || string(b) != c.want {
+			t.Errorf("%s%s: %d %q, body %d bytes", c.host, c.path, res.StatusCode, res.Header.Get("Location"), len(b))
+		}
+		conn.Close()
 	}
 }
