@@ -1,5 +1,10 @@
 # Changelog · 更新日志
 
+## 1.0.3 — http:// opens Wharf too · 用 http:// 也能打开 Wharf
+
+- At home, http:// on Wharf's names goes to https instead of opening LuCI (port 80 is shared like 443) · 在家用 http:// 打开 Wharf 的名字会跳到 https，不再落到 LuCI
+- Uninstalling removes the port 443 / 80 redirects · 卸载时清掉 443 / 80 的转发
+
 ## 1.0.2 — Berth sign-in after pairing, steadier device list, finer names · Berth 跳转、设备列表、识别更细
 
 - Pairing maps the Berth user to the admin who allowed it; opening Berth sends the mapped user and says where to set one if missing · 配对时自动对应用户，跳转 Berth 带上对应用户（需 Berth 同步支持）
